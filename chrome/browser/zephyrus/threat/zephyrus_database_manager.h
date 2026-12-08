@@ -5,6 +5,7 @@
 #define CHROME_BROWSER_ZEPHYRUS_THREAT_ZEPHYRUS_DATABASE_MANAGER_H_
 
 #include <memory>
+#include <optional>
 #include <set>
 
 #include "base/files/file_path.h"
@@ -41,6 +42,13 @@ class ZephyrusDatabaseManager : public safe_browsing::SBLocalDatabaseManager {
       base::FilePath assets_dir,
       base::FilePath data_dir,
       base::RepeatingCallback<bool()> shield_dns_enabled);
+
+  // For UI that shows an address BEFORE anyone visits it (a scanned QR code):
+  // whether the local threat index lists `url`. Only the local index: Shield
+  // DNS is not asked, because that would send the host to a resolver for a
+  // page the person has not chosen to open. Opening it later runs the full
+  // CheckBrowseUrl(). nullopt while the index is still loading. UI thread.
+  std::optional<bool> IsListedLocally(const GURL& url) const;
 
   // SafeBrowsingDatabaseManager:
   bool CheckBrowseUrl(const GURL& url,

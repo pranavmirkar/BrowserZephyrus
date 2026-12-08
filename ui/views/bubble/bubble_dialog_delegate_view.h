@@ -207,6 +207,8 @@ class ZephyrusIconPicker;
 class ZephyrusWorkspaceSetup;
 // Zephyrus: agent model settings (zephyrus_agent_settings.cc).
 class ZephyrusAgentSettings;
+// Zephyrus: "Scan QR code" result card (zephyrus_qr_bubble.cc).
+class ZephyrusQrBubble;
 
 namespace views {
 
@@ -1007,6 +1009,7 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   friend class ::ZephyrusIconPicker;
   friend class ::ZephyrusWorkspaceSetup;
   friend class ::ZephyrusAgentSettings;
+  friend class ::ZephyrusQrBubble;
 
   // |shadow| usually doesn't need to be explicitly set, just uses the default
   // argument. Unless on Mac when the bubble needs to use Views base shadow,

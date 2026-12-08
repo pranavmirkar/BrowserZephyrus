@@ -67,6 +67,7 @@
 #include "chrome/common/importer/profile_import.mojom.h"
 #include "chrome/services/reading_mode_metrics/reading_mode_metrics_service.h"
 #include "chrome/services/zephyrus_agent/agent_kernel_service.h"
+#include "chrome/services/zephyrus_qr/qr_decoder_service.h"
 #include "chrome/utility/importer/profile_import_impl.h"
 #include "components/mirroring/service/mirroring_service.h"
 #include "services/proxy_resolver/proxy_resolver_factory_impl.h"  // nogncheck
@@ -312,6 +313,11 @@ auto RunZephyrusAgentKernelService(
   return std::make_unique<zephyrus::agent::AgentKernelService>(
       std::move(receiver));
 }
+
+auto RunZephyrusQrDecoderService(
+    mojo::PendingReceiver<zephyrus::qr::mojom::QrDecoder> receiver) {
+  return std::make_unique<zephyrus::qr::QrDecoderService>(std::move(receiver));
+}
 #endif
 
 #if (BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && \
@@ -521,6 +527,7 @@ void RegisterMainThreadServices(mojo::ServiceFactory& services) {
   services.Add(RunReadingModeMetricsService);
   services.Add(RunScreenAIServiceFactory);
   services.Add(RunZephyrusAgentKernelService);
+  services.Add(RunZephyrusQrDecoderService);
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_MEDIA_REMOTING_REDIRECTION)

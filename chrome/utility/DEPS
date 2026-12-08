@@ -25,6 +25,7 @@ include_rules = [
   "+chrome/services/util_win/util_read_icon.h",
   "+chrome/services/util_win/util_win_impl.h",
   "+chrome/services/zephyrus_agent/agent_kernel_service.h",
+  "+chrome/services/zephyrus_qr/qr_decoder_service.h",
   "+chrome/services/util_win/processor_metrics.h",
   "+chrome/services/util_win/public/mojom",
   "+chromeos/ash/components/local_search_service/local_search_service.h",

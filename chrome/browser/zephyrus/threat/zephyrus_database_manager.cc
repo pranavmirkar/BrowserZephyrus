@@ -98,6 +98,14 @@ void ZephyrusDatabaseManager::OnDataLoaded(
   data_ = std::move(data);
 }
 
+std::optional<bool> ZephyrusDatabaseManager::IsListedLocally(
+    const GURL& url) const {
+  if (!data_) {
+    return std::nullopt;
+  }
+  return data_->threats.IsListed(url);
+}
+
 bool ZephyrusDatabaseManager::ShouldAskShield(const GURL& url) const {
   // Until the popular-sites list has loaded nothing is asked: "unknown" must
   // never mean "ask about everything".

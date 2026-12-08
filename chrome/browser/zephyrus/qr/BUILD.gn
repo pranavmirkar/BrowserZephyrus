@@ -1,0 +1,35 @@
+# Copyright 2026 The Zephyrus Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//testing/test.gni")
+
+# What a scanned QR code says (link, UPI request, Wi-Fi, contact or text), with
+# no views or content in it. The decoder is the sandboxed service in
+# //chrome/services/zephyrus_qr; the card is
+# chrome/browser/ui/views/frame/zephyrus_qr_bubble.*.
+source_set("qr") {
+  sources = [
+    "qr_payload.cc",
+    "qr_payload.h",
+  ]
+  deps = [
+    "//base",
+    "//components/url_formatter",
+    "//net",
+    "//url",
+  ]
+}
+
+#   autoninja -C out/Release zephyrus_qr_unittests
+test("zephyrus_qr_unittests") {
+  sources = [ "qr_payload_unittest.cc" ]
+  deps = [
+    ":qr",
+    "//base",
+    "//base/test:run_all_unittests",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//url",
+  ]
+}

@@ -1,0 +1,20 @@
+# quirc: QR-code recognition. ISC licence; see README.chromium.
+#
+# Only //chrome/services/zephyrus_qr may depend on this: the decoder reads
+# hostile images and belongs in the sandboxed utility process.
+static_library("zephyrus_quirc") {
+  sources = [
+    "src/decode.c",
+    "src/identify.c",
+    "src/quirc.c",
+    "src/quirc.h",
+    "src/quirc_internal.h",
+    "src/version_db.c",
+  ]
+  public = [ "src/quirc.h" ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [ "//build/config/compiler:no_chromium_code" ]
+
+  visibility = [ "//chrome/services/zephyrus_qr/*" ]
+}

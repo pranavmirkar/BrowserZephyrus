@@ -1,0 +1,30 @@
+// Copyright 2026 The Zephyrus Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module zephyrus.qr.mojom;
+
+import "mojo/public/mojom/base/big_buffer.mojom";
+import "sandbox/policy/mojom/sandbox.mojom";
+import "skia/public/mojom/bitmap.mojom";
+
+// Finds and decodes QR codes in an image taken from a web page.
+//
+// The image is hostile (any page can serve any bytes), so both the image
+// decode and the QR decode run here, in a utility process with the tightest
+// sandbox, and the browser only ever sees text.
+[ServiceSandbox=sandbox.mojom.Sandbox.kService]
+interface QrDecoder {
+  // `png` is an encoded PNG. `image_ok` is false when it is not a PNG this
+  // service will read; `payloads` holds each distinct code's content as
+  // UTF-8, at most kMaxCodes of them, and is empty when none was found.
+  Decode(mojo_base.mojom.BigBuffer png)
+      => (bool image_ok, array<string> payloads);
+
+  // The same, for a picture the browser took of the page itself ("Scan QR
+  // code on this page" and the area the person dragged out). The pixels are
+  // what any page can draw, so they are decoded here too. `image_ok` is false
+  // when the bitmap is empty or larger than kMaxSide on a side.
+  DecodeBitmap(skia.mojom.BitmapN32 bitmap)
+      => (bool image_ok, array<string> payloads);
+};

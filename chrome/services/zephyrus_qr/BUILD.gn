@@ -1,0 +1,49 @@
+# Copyright 2026 The Zephyrus Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//testing/test.gni")
+
+# "Scan QR code": decodes a page's image and the QR codes in it, inside a
+# sandboxed (kService) utility process. The browser side is
+# //chrome/browser/zephyrus/qr.
+source_set("lib") {
+  sources = [
+    "qr_decode.cc",
+    "qr_decode.h",
+    "qr_decoder_service.cc",
+    "qr_decoder_service.h",
+  ]
+
+  deps = [
+    "//base",
+    "//base:i18n",
+    "//chrome/services/zephyrus_qr/public/mojom",
+    "//mojo/public/cpp/bindings",
+    "//skia",
+    "//third_party/zephyrus_quirc",
+    "//ui/gfx/codec",
+  ]
+}
+
+#   autoninja -C out/Release zephyrus_qr_service_unittests
+test("zephyrus_qr_service_unittests") {
+  sources = [ "qr_decode_unittest.cc" ]
+  data = [ "test/data/" ]
+
+  # mojo/core/test's main: the service test drives a real pipe, and the plain
+  # base main never calls mojo::core::Init().
+  deps = [
+    ":lib",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/services/zephyrus_qr/public/mojom",
+    "//components/qr_code_generator",
+    "//mojo/core/test:run_all_unittests",
+    "//mojo/public/cpp/bindings",
+    "//skia",
+    "//skia/public/mojom",
+    "//testing/gtest",
+    "//ui/gfx/codec",
+  ]
+}

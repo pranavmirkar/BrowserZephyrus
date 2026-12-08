@@ -1,0 +1,7 @@
+include_rules = [
+  "+chrome/services/zephyrus_qr",
+  "+components/qr_code_generator",
+  "+third_party/skia/include",
+  "+third_party/zephyrus_quirc/src/quirc.h",
+  "+ui/gfx/codec",
+]
