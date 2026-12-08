@@ -1087,14 +1087,27 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     }
 
     // Zephyrus: the window is normally shown as a side effect of restoring its
-    // selected tab, so a session whose tabs were ALL dropped (we skip restoring
-    // new-tab pages) would leave the browser alive but never shown — the app
-    // launches into nothing. Show it directly here: ShowBrowser() can't be used
-    // because it activates a tab and DCHECKs that one exists. The window comes
-    // up on the empty backdrop.
-    if (browser != browser_ && browser->tab_strip_model()->empty()) {
+    // SELECTED tab. We skip restoring new-tab pages, so when the selected tab
+    // was one, nothing shows the window: the browser runs, loads every other
+    // tab, and stays invisible -- the app "doesn't open", and the next launch
+    // hands its command line to that invisible process. With workspaces this
+    // is the common case, not an edge: the selected tab is the current
+    // workspace's, and the other workspaces' tabs keep the strip non-empty.
+    // (The old guard here only covered a strip left EMPTY.)
+    //
+    // Show it here. With tabs left, select the one that slid into the
+    // dropped tab's place, as ShowBrowser() would have. With none, show the
+    // window directly: ShowBrowser() activates a tab and DCHECKs one exists,
+    // and the window comes up on the empty backdrop.
+    if (browser != browser_ && !did_show_browser) {
       did_show_browser = true;
-      browser->GetWindow()->Show();
+      const int count = browser->tab_strip_model()->count() - initial_tab_count;
+      if (count > 0) {
+        ShowBrowser(browser,
+                    initial_tab_count + std::min(selected_tab_index, count - 1));
+      } else {
+        browser->GetWindow()->Show();
+      }
     }
 
     for (const auto& pair : tabs_by_split_id) {
