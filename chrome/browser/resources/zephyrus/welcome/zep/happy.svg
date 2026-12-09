@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 150"><title>Zephyrus mascot: Happy</title><style>@keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes blink{0%,88%,100%{transform:scaleY(1)}92%{transform:scaleY(0.15)}}
+@keyframes stepA{0%{transform:translate(6px,0)}25%{transform:translate(0,-6px)}50%{transform:translate(-6px,0)}75%{transform:translate(0,0)}100%{transform:translate(6px,0)}}
+@keyframes stepB{0%{transform:translate(-6px,0)}25%{transform:translate(0,0)}50%{transform:translate(6px,0)}75%{transform:translate(0,-6px)}100%{transform:translate(-6px,0)}}
+@keyframes walkBob{0%,50%,100%{transform:translateY(0)}25%,75%{transform:translateY(-3px)}}
+@keyframes handL{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes handR{0%,100%{transform:translateY(-8px)}50%{transform:translateY(0)}}
+@keyframes keyBlink{0%,40%,100%{opacity:0.25}20%{opacity:1}}
+@keyframes tiltRock{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes eyeLook{0%,100%{transform:translateX(0)}30%{transform:translateX(-3px)}70%{transform:translateX(3px)}}
+@keyframes dotPulse{0%,100%{opacity:0.2;transform:scale(0.85)}50%{opacity:1;transform:scale(1.1)}}
+@keyframes leanIn{0%,100%{transform:rotate(0)}35%,75%{transform:rotate(5deg)}}
+@keyframes cupL{0%,100%{transform:translate(0,0)}20%,80%{transform:translate(6px,-34px)}}
+@keyframes cupR{0%,100%{transform:translate(0,0)}20%,80%{transform:translate(-6px,-34px)}}
+@keyframes waveIn{0%{opacity:0;transform:translateX(0)}30%{opacity:1}100%{opacity:0;transform:translateX(26px)}}
+@keyframes waveOut{0%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(26px)}}
+@keyframes mouthTalk{0%,12%,100%{transform:scaleY(0)}30%{transform:scaleY(1)}50%{transform:scaleY(0.35)}70%{transform:scaleY(1)}88%{transform:scaleY(0.2)}}
+@keyframes talkBob{0%,100%{transform:translateY(0)}25%{transform:translateY(-2px)}75%{transform:translateY(-1px)}}
+@keyframes gestureL{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-10px) rotate(-10deg)}}
+@keyframes gestureR{0%,100%{transform:translateY(-10px) rotate(10deg)}40%{transform:translateY(0) rotate(0)}}
+@keyframes happyHop{0%,100%{transform:translateY(0) scale(1,1)}15%{transform:translateY(2px) scale(1.05,0.92)}45%{transform:translateY(-14px) scale(0.96,1.06)}70%{transform:translateY(0) scale(1,1)}82%{transform:translateY(2px) scale(1.04,0.95)}}
+@keyframes starPop{0%,100%{opacity:0;transform:scale(0.4)}45%,60%{opacity:1;transform:scale(1.15)}}
+@keyframes laughShake{0%,100%{transform:rotate(-3deg) translateY(0)}25%{transform:rotate(3deg) translateY(-2px)}50%{transform:rotate(-3deg) translateY(0)}75%{transform:rotate(3deg) translateY(-2px)}}
+@keyframes laughMouth{0%,100%{transform:scaleY(0.55)}50%{transform:scaleY(1)}}
+@keyframes tearFlyL{0%{opacity:0;transform:translate(4px,4px) scale(0.6)}30%{opacity:1}100%{opacity:0;transform:translate(-8px,-8px) scale(1.1)}}
+@keyframes tearFlyR{0%{opacity:0;transform:translate(-4px,4px) scale(0.6)}30%{opacity:1}100%{opacity:0;transform:translate(8px,-8px) scale(1.1)}}
+@keyframes alertShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+@keyframes badgePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@keyframes loadDots{0%,100%{opacity:0.2}50%{opacity:1}}
+@keyframes eyesUp{0%,100%{transform:translateY(0)}40%,80%{transform:translateY(-3px)}}
+
+.breathe{animation:breathe 2.2s ease-in-out infinite}
+.blinkgrp{animation:blink 3.5s ease-in-out infinite;transform-origin:center}
+.stepA{animation:stepA 0.7s linear infinite}
+.stepB{animation:stepB 0.7s linear infinite}
+.walkBob{animation:walkBob 0.7s ease-in-out infinite}
+.handL{animation:handL 0.32s ease-in-out infinite}
+.handR{animation:handR 0.32s ease-in-out infinite}
+.k1{animation:keyBlink 1.1s linear infinite}
+.k2{animation:keyBlink 1.1s linear infinite 0.18s}
+.k3{animation:keyBlink 1.1s linear infinite 0.36s}
+.tiltRock{animation:tiltRock 2.6s ease-in-out infinite;transform-origin:80px 130px}
+.eyeLook{animation:eyeLook 2.4s ease-in-out infinite}
+.d1{animation:dotPulse 1.6s ease-in-out infinite}
+.d2{animation:dotPulse 1.6s ease-in-out infinite 0.2s}
+.d3{animation:dotPulse 1.6s ease-in-out infinite 0.4s}
+.leanIn{animation:leanIn 3.2s ease-in-out infinite;transform-origin:80px 130px}
+.cupL{animation:cupL 3.2s ease-in-out infinite}
+.cupR{animation:cupR 3.2s ease-in-out infinite}
+.wi1{animation:waveIn 1.4s ease-out infinite}
+.wi2{animation:waveIn 1.4s ease-out infinite 0.35s}
+.wi3{animation:waveIn 1.4s ease-out infinite 0.7s}
+.wo1{animation:waveOut 1.2s ease-out infinite}
+.wo2{animation:waveOut 1.2s ease-out infinite 0.3s}
+.wo3{animation:waveOut 1.2s ease-out infinite 0.6s}
+.mouthTalk{animation:mouthTalk 0.6s linear infinite}
+.talkBob{animation:talkBob 0.6s ease-in-out infinite}
+.gestureL{animation:gestureL 1s ease-in-out infinite}
+.gestureR{animation:gestureR 1s ease-in-out infinite}
+.happyHop{animation:happyHop 1.1s cubic-bezier(.5,0,.5,1.4) infinite;transform-origin:80px 141px}
+.s1{animation:starPop 1.1s ease-in-out infinite}
+.s2{animation:starPop 1.1s ease-in-out infinite 0.25s}
+.laughShake{animation:laughShake 0.4s linear infinite;transform-origin:80px 130px}
+.laughMouth{animation:laughMouth 0.4s linear infinite;transform-origin:80px 95px}
+.tL{animation:tearFlyL 0.8s ease-out infinite}
+.tR{animation:tearFlyR 0.8s ease-out infinite 0.2s}
+.alertShake{animation:alertShake 1.8s ease-in-out infinite}
+.badgePulse{animation:badgePulse 1s ease-in-out infinite;transform-origin:132px 26px}
+.l1{animation:loadDots 1.2s linear infinite}
+.l2{animation:loadDots 1.2s linear infinite 0.2s}
+.l3{animation:loadDots 1.2s linear infinite 0.4s}
+.eyesUp{animation:eyesUp 2s ease-in-out infinite}
+
+@keyframes workBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes hamA{0%,100%{transform:translateY(-12px)}45%,60%{transform:translateY(2px)}}
+@keyframes hamB{0%,100%{transform:translateY(2px)}45%,60%{transform:translateY(-12px)}}
+@keyframes sparkW{0%,38%,72%,100%{opacity:0}48%,60%{opacity:1}}
+@keyframes qBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes handUp{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes askTilt{0%,100%{transform:rotate(0)}50%{transform:rotate(3deg)}}
+@keyframes cShake{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes driftL{0%,100%{transform:translateX(0)}50%{transform:translateX(-3px)}}
+@keyframes driftR{0%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}
+@keyframes shrugH{0%,55%,100%{transform:translateY(0)}65%,85%{transform:translateY(-9px)}}
+@keyframes cfDebris{0%,100%{opacity:0;transform:scale(.4)}40%,60%{opacity:1;transform:scale(1)}}
+@keyframes sweepGlass{0%,100%{transform:translateX(0)}50%{transform:translateX(64px)}}
+@keyframes pupilTrack{0%,100%{transform:translateX(-2px)}50%{transform:translateX(3px)}}
+@keyframes deepBreathe{0%,100%{transform:translateY(5px)}50%{transform:translateY(0)}}
+@keyframes zFloat{0%{opacity:0;transform:translateY(8px)}25%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
+@keyframes armBob{0%,100%{transform:translate(0,0)}50%{transform:translate(2px,-2px)}}
+@keyframes arrowPulse{0%,100%{opacity:.25;transform:translateX(0)}50%{opacity:1;transform:translateX(5px)}}
+@keyframes fileBob{0%,50%,100%{transform:translateY(-3px)}25%,75%{transform:translateY(0)}}
+
+.workBob{animation:workBob .8s ease-in-out infinite}
+.hamA{animation:hamA .8s ease-in-out infinite}
+.hamB{animation:hamB .8s ease-in-out infinite}
+.spkL{animation:sparkW .8s linear infinite}
+.spkR{animation:sparkW .8s linear infinite .4s}
+.qBob{animation:qBob 2s ease-in-out infinite}
+.handUp{animation:handUp 2s ease-in-out infinite}
+.askTilt{animation:askTilt 2.4s ease-in-out infinite;transform-origin:80px 130px}
+.cShake{animation:cShake .5s ease-in-out infinite;transform-origin:80px 130px}
+.driftL{animation:driftL 1.6s ease-in-out infinite}
+.driftR{animation:driftR 1.6s ease-in-out infinite}
+.shrugH{animation:shrugH 1.6s ease-in-out infinite}
+.cf1{animation:cfDebris 1.6s linear infinite}
+.cf2{animation:cfDebris 1.6s linear infinite .3s}
+.cf3{animation:cfDebris 1.6s linear infinite .6s}
+.sweepGlass{animation:sweepGlass 1.6s ease-in-out infinite}
+.pupilTrack{animation:pupilTrack 1.6s ease-in-out infinite}
+.deepBreathe{animation:deepBreathe 3s ease-in-out infinite}
+.z1{animation:zFloat 3s linear infinite}
+.z2{animation:zFloat 3s linear infinite .5s}
+.z3{animation:zFloat 3s linear infinite 1s}
+.armBob{animation:armBob 1.2s ease-in-out infinite}
+.arrowP{animation:arrowPulse 1s ease-in-out infinite}
+.fileBob{animation:fileBob .7s ease-in-out infinite}
+
+@keyframes wakeBody{0%,15%{transform:translateY(5px)}30%{transform:translateY(-5px)}42%{transform:translateY(0)}55%,75%{transform:translateY(0) scale(1,1.05)}90%,100%{transform:none}}
+@keyframes fadeShut{0%,52%{opacity:1}56%,100%{opacity:0}}
+@keyframes wakeEyes{0%,52%{opacity:0}56%,62%{opacity:1}64%,68%{opacity:0}70%,100%{opacity:1}}
+@keyframes wakeArms{0%,40%{opacity:0;transform:translateY(0)}50%,72%{opacity:1;transform:translateY(-26px)}85%,100%{opacity:0;transform:translateY(0)}}
+@keyframes wakeYawn{0%,45%{opacity:0;transform:scaleY(0)}55%,70%{opacity:1;transform:scaleY(1)}80%,100%{opacity:0;transform:scaleY(0)}}
+
+.wakewrap{cursor:pointer}
+.wakewrap .wakeBodyG{animation:deepBreathe 3s ease-in-out infinite;transform-origin:80px 119px}
+.wakewrap .eyesOpenG{opacity:0}
+.wakewrap .armsG{opacity:0}
+.wakewrap .yawnG{opacity:0;transform-origin:80px 92px}
+.wakewrap.awake .wakeZ{display:none}
+.wakewrap.awake .wakeBodyG{animation:wakeBody 1.8s ease-out forwards,breathe 2.2s ease-in-out 1.9s infinite}
+.wakewrap.awake .eyesShutG{animation:fadeShut 1.8s linear forwards}
+.wakewrap.awake .eyesOpenG{animation:wakeEyes 1.8s linear forwards,blink 3.5s ease-in-out 1.9s infinite;transform-origin:center}
+.wakewrap.awake .armsG{animation:wakeArms 1.8s ease-in-out forwards}
+.wakewrap.awake .yawnG{animation:wakeYawn 1.8s linear forwards}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation:none !important}
+}
+</style><defs>
+<g id="z-torso-plain">
+  <rect x="44" y="15" width="24" height="12" fill="#4A80C4"/><rect x="92" y="15" width="24" height="12" fill="#4A80C4"/>
+  <rect x="32" y="27" width="36" height="12" fill="#4A80C4"/><rect x="92" y="27" width="36" height="12" fill="#4A80C4"/>
+  <rect x="32" y="39" width="96" height="12" fill="#4A80C4"/>
+  <rect x="20" y="51" width="120" height="12" fill="#4A80C4"/>
+  <rect x="20" y="63" width="120" height="12" fill="#4A80C4"/>
+  <rect x="20" y="75" width="120" height="12" fill="#4A80C4"/>
+  <rect x="20" y="87" width="120" height="12" fill="#4A80C4"/>
+  <rect x="20" y="99" width="120" height="12" fill="#4A80C4"/>
+  <rect x="20" y="111" width="120" height="8" fill="#4A80C4"/>
+</g>
+<g id="z-legs">
+  <rect x="28" y="119" width="14" height="22" fill="#4A80C4"/>
+  <rect x="56" y="119" width="14" height="22" fill="#4A80C4"/>
+  <rect x="90" y="119" width="14" height="22" fill="#4A80C4"/>
+  <rect x="118" y="119" width="14" height="22" fill="#4A80C4"/>
+</g>
+<g id="z-eyewhites">
+  <rect x="27" y="65" width="18" height="18" fill="#FFFFFF"/>
+  <rect x="95" y="65" width="18" height="18" fill="#FFFFFF"/>
+</g>
+<g id="z-pupils">
+  <rect x="33" y="70" width="8" height="8" fill="#1B2A4A"/>
+  <rect x="101" y="70" width="8" height="8" fill="#1B2A4A"/>
+  <rect x="34" y="71" width="3" height="3" fill="#FFFFFF"/>
+  <rect x="102" y="71" width="3" height="3" fill="#FFFFFF"/>
+</g>
+<g id="z-eyes-happy">
+  <rect x="27" y="74" width="5" height="5" fill="#FFFFFF"/><rect x="32" y="69" width="5" height="5" fill="#FFFFFF"/><rect x="37" y="74" width="5" height="5" fill="#FFFFFF"/>
+  <rect x="95" y="74" width="5" height="5" fill="#FFFFFF"/><rect x="100" y="69" width="5" height="5" fill="#FFFFFF"/><rect x="105" y="74" width="5" height="5" fill="#FFFFFF"/>
+</g>
+<g id="z-eyes-shut">
+  <rect x="27" y="72" width="18" height="4" fill="#FFFFFF"/>
+  <rect x="95" y="72" width="18" height="4" fill="#FFFFFF"/>
+</g>
+</defs>
+  <g class="s1"><rect x="10" y="30" width="6" height="6" fill="#B5D4F4"/><rect x="4" y="36" width="6" height="6" fill="#B5D4F4"/><rect x="16" y="36" width="6" height="6" fill="#B5D4F4"/><rect x="10" y="42" width="6" height="6" fill="#B5D4F4"/></g>
+  <g class="s2"><rect x="142" y="18" width="6" height="6" fill="#B5D4F4"/><rect x="136" y="24" width="6" height="6" fill="#B5D4F4"/><rect x="148" y="24" width="6" height="6" fill="#B5D4F4"/><rect x="142" y="30" width="6" height="6" fill="#B5D4F4"/></g>
+  <g class="happyHop">
+    <use href="#z-torso-plain"/>
+    <use href="#z-eyes-happy"/>
+    <rect x="66" y="90" width="6" height="5" fill="#FFFFFF"/>
+    <rect x="72" y="93" width="16" height="5" fill="#FFFFFF"/>
+    <rect x="88" y="90" width="6" height="5" fill="#FFFFFF"/>
+    <use href="#z-legs"/>
+  </g>
+</svg>

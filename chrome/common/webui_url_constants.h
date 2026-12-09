@@ -248,6 +248,10 @@ inline constexpr char kChromeUIZephyrusPrivacyInternalsHost[] =
 inline constexpr char kChromeUIZephyrusPrivacyHost[] = "privacy";
 inline constexpr char kChromeUIZepSearchHost[] = "zepsearch";
 inline constexpr char kChromeUIZepSearchURL[] = "chrome://zepsearch/";
+// Zephyrus: first-run setup as pages in a tab (also the app menu's
+// "Welcome tour").
+inline constexpr char kChromeUIZephyrusWelcomeHost[] = "welcome";
+inline constexpr char kChromeUIZephyrusWelcomeURL[] = "chrome://welcome/";
 inline constexpr char kChromeUIOmniboxAimEligibilityPage[] =
     "omnibox/aim-eligibility";
 inline constexpr char kChromeUIOmniboxPopupHost[] = "omnibox-popup.top-chrome";

@@ -109,13 +109,12 @@ FlightPoint FlightPathAt(double seconds);
 FlightPoint FlightPathAt(double seconds, double cx, double cy, double rx,
                          double ry);
 
-// The five first-run screens are OFF (2026-11-05): they came up on every fresh
-// profile, which is every test run and every new user. Flip this back to true
-// to bring them back; nothing else changes. The dev switch still forces them
-// (see ShouldShowOnboarding), so they can be developed and checked while off.
-// When on, the per-profile done pref stops completed or skipped setup from
-// repeating.
-inline constexpr bool kOnboardingEnabled = false;
+// First-run setup is ON again (2026-12-09), as chrome://welcome in a tab. It
+// was off (2026-11-05) because the old full-window screens came up on every
+// fresh profile, test runs included; the caller now also requires a real first
+// run, which --no-first-run turns off. The dev switch still forces it, and the
+// per-profile done pref stops finished or skipped setup from repeating.
+inline constexpr bool kOnboardingEnabled = true;
 
 // Whether the first-run screens should show: forced by the dev switch, or the
 // feature is on and they have not been seen. `forced` is computed by the caller

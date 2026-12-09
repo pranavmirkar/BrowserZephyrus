@@ -330,6 +330,8 @@
 #define IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW 50111
 #define IDC_CONTENT_CONTEXT_ADD_LINK_TO_READING_LIST 50112
 #define IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED 50113
+// Zephyrus: "Select an area to scan QR code".
+#define IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_AREA 50117
 // Zephyrus: "Scan QR code on this page".
 #define IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_PAGE 50118
 // Zephyrus: "Scan QR code" on an image.
@@ -568,6 +570,8 @@
 // The three-dots menu row holding the layout picker (see ZephyrusLayoutPicker
 // in app_menu.cc). The row itself does nothing; its thumbnails do.
 #define IDC_ZEPHYRUS_UI_LAYOUT                                54120
+// Zephyrus: reopens the first-run setup (chrome://welcome).
+#define IDC_ZEPHYRUS_WELCOME_TOUR                             54121
 
 // Skills commands
 #define IDC_MANAGE_SKILLS                                     54021

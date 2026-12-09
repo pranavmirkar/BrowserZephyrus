@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Welcome to Zephyrus</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="welcome.css">
+<script type="module" src="welcome.js"></script>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><canvas id="sky"></canvas></div>
+
+<header class="bar">
+  <div class="brand"><img src="logo.svg" alt="" width="22" height="22"><span>Zephyrus</span></div>
+  <ol class="progress" aria-label="Setup steps">
+    <li data-for="1"><span>Welcome</span></li>
+    <li data-for="2"><span>Look</span></li>
+    <li data-for="3"><span>Workspaces</span></li>
+    <li data-for="4"><span>Assistant</span></li>
+    <li data-for="5"><span>Privacy</span></li>
+  </ol>
+  <button class="link" id="skip" type="button">Skip setup</button>
+</header>
+
+<main id="main">
+
+<!-- 1. Welcome -->
+<section class="step step--hero" data-step="1" aria-labelledby="h1">
+  <div class="hero__copy">
+    <span class="pill-new"><span class="pill-new__badge">Welcome</span>Setup takes about a minute</span>
+    <h1 id="h1">A quieter web,<br>with Zep beside you.</h1>
+    <p class="lede">Zephyrus blocks ads and trackers before a page even loads, and Zep, your assistant, can do tasks on the web for you. Five short steps and you are ready.</p>
+    <div class="cta">
+      <button class="btn btn--ink" data-next type="button">Get started<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></button>
+      <button class="btn btn--soft" data-skip type="button">Skip setup</button>
+    </div>
+  </div>
+  <div class="hero__zep"><div class="halo"></div><img src="zep/happy.svg" alt="Zep, the Zephyrus mascot, waving" width="260" height="244"></div>
+  <ul class="tiles">
+    <li class="tile">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+      <h3>Private by default</h3><p>Ads, trackers and cookie banners are blocked before they load.</p>
+    </li>
+    <li class="tile">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>
+      <h3>Zep does the clicking</h3><p>Ask for a task in plain words. Zep asks before it pays and never types a password.</p>
+    </li>
+    <li class="tile">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5"/></svg>
+      <h3>Spaces that stay apart</h3><p>Workspaces keep work, home and study in their own tabs and sign-ins.</p>
+    </li>
+  </ul>
+</section>
+
+<!-- 2. Look -->
+<section class="step" data-step="2" aria-labelledby="h2" hidden>
+  <header class="step__head">
+    <p class="eyebrow">Step 2 of 5</p>
+    <h2 id="h2">Make it yours</h2>
+    <p class="lede">Pick how Zep looks and whether Zephyrus is light or dark. It changes as you choose.</p>
+  </header>
+  <div class="panel">
+    <h3 class="label">Zep</h3>
+    <div class="choices" role="radiogroup" aria-label="Zep's look" data-group="look">
+      <button class="choice" role="radio" data-value="zep" type="button">
+        <span class="choice__art art--zep"><img src="zep/pointing.svg" alt="" width="96" height="90"></span>
+        <span class="choice__name">Pixel Zep</span><span class="choice__line">The little blue character.</span>
+      </button>
+      <button class="choice" role="radio" data-value="lens" type="button">
+        <span class="choice__art"><span class="lens"><i></i><i></i></span></span>
+        <span class="choice__name">Lens</span><span class="choice__line">A glass lens with two eyes.</span>
+      </button>
+      <button class="choice" role="radio" data-value="fluid" type="button">
+        <span class="choice__art"><span class="lens lens--fluid"><i></i><i></i></span></span>
+        <span class="choice__name">Lens, flowing</span><span class="choice__line">The lens, with moving colour.</span>
+      </button>
+    </div>
+    <div class="row">
+      <div class="row__words"><span class="row__title">Show Zep while you browse</span><span class="row__line">Zep sits in the corner of the window and reacts to what it is doing.</span></div>
+      <button class="switch" role="switch" data-key="showZep" type="button" aria-label="Show Zep while you browse"></button>
+    </div>
+    <h3 class="label">Appearance</h3>
+    <div class="choices" role="radiogroup" aria-label="Appearance" data-group="scheme">
+      <button class="choice" role="radio" data-value="system" type="button">
+        <span class="choice__art"><span class="win win--split"><b></b><b></b></span></span>
+        <span class="choice__name">Match my computer</span><span class="choice__line">Light or dark, as Windows is.</span>
+      </button>
+      <button class="choice" role="radio" data-value="light" type="button">
+        <span class="choice__art"><span class="win win--light"><b></b><b></b></span></span>
+        <span class="choice__name">Light</span><span class="choice__line">Always light.</span>
+      </button>
+      <button class="choice" role="radio" data-value="dark" type="button">
+        <span class="choice__art"><span class="win win--dark"><b></b><b></b></span></span>
+        <span class="choice__name">Dark</span><span class="choice__line">Always dark.</span>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Workspaces -->
+<section class="step step--split" data-step="3" aria-labelledby="h3" hidden>
+  <header class="step__head">
+    <p class="eyebrow">Step 3 of 5</p>
+    <h2 id="h3">A space for every part of you</h2>
+    <p class="lede">A workspace keeps its own tabs, its own sign-ins and its own colour, so work, home and study never spill into each other.</p>
+    <div class="spaces">
+      <h3 class="label">Your workspaces</h3>
+      <ul class="chips" id="spaces"></ul>
+      <button class="btn btn--ink" id="new-space" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Create a workspace</button>
+      <p class="hint" id="no-spaces" hidden>Workspaces are not available in this window.</p>
+    </div>
+  </header>
+  <div class="stack" aria-hidden="true">
+    <div class="stack__win stack__win--study"><span class="stack__dot"></span><span class="stack__name">Study</span><i></i><i></i><i></i></div>
+    <div class="stack__win stack__win--home"><span class="stack__dot"></span><span class="stack__name">Home</span><i></i><i></i><i></i></div>
+    <div class="stack__win stack__win--work"><span class="stack__dot"></span><span class="stack__name">Work</span><i></i><i></i><i></i></div>
+  </div>
+</section>
+
+<!-- 4. Assistant -->
+<section class="step step--split" data-step="4" aria-labelledby="h4" hidden>
+  <header class="step__head">
+    <p class="eyebrow">Step 4 of 5</p>
+    <h2 id="h4">Meet Zep, your assistant</h2>
+    <p class="lede">Tell Zep what you want done, like finding a train or filling in a form, and it does the clicking while you watch. Both parts here are optional.</p>
+    <img class="step__zep" src="zep/thinking.svg" alt="" width="180" height="169">
+  </header>
+  <div class="panel">
+    <h3 class="label">Zep's brain</h3>
+    <div class="choices choices--two" role="radiogroup" aria-label="How Zep reaches its model" data-group="access" id="access-choice">
+      <button class="choice choice--flat" role="radio" data-value="builtin" type="button">
+        <span class="choice__name">Built-in access</span><span class="choice__line">Ready to use. Nothing to set up.</span>
+      </button>
+      <button class="choice choice--flat" role="radio" data-value="own" type="button">
+        <span class="choice__name">My own key</span><span class="choice__line">From Anthropic, OpenAI or Gemini.</span>
+      </button>
+    </div>
+    <p class="status" id="access-status"><span class="status__dot"></span><span id="access-text"></span></p>
+    <div class="row row--action">
+      <div class="row__words"><span class="row__title">API key and spending limit</span><span class="row__line">Zep stops a task once it has spent $1, and asks before it pays for anything.</span></div>
+      <button class="btn btn--soft btn--sm" data-open="key" type="button" id="key-button">Add my key</button>
+    </div>
+    <h3 class="label">Hey Zep <span class="label__soft">optional</span></h3>
+    <div class="row row--action">
+      <div class="row__words"><span class="row__title">Talk instead of typing</span><span class="row__line">Say "Hey Zep" and then what you want. Zep learns your voice from three short recordings, kept on this computer.</span></div>
+      <button class="btn btn--soft btn--sm" data-open="voice" type="button">Set up my voice</button>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Privacy -->
+<section class="step" data-step="5" aria-labelledby="h5" hidden>
+  <header class="step__head">
+    <p class="eyebrow">Step 5 of 5</p>
+    <h2 id="h5">Your privacy, your things</h2>
+    <p class="lede">Decide what gets blocked, pick a search engine, and bring your bookmarks over from Chrome.</p>
+  </header>
+  <div class="panel">
+    <h3 class="label">Blocking</h3>
+    <div class="row">
+      <div class="row__words"><span class="row__title">Block ads and trackers</span><span class="row__line">Pages load faster and fewer companies follow you around.</span></div>
+      <button class="switch" role="switch" data-key="adblock" type="button" aria-label="Block ads and trackers"></button>
+    </div>
+    <div class="row">
+      <div class="row__words"><span class="row__title">Stop pop-ups that open by themselves</span><span class="row__line">Windows a page opens without you asking.</span></div>
+      <button class="switch" role="switch" data-key="popups" type="button" aria-label="Stop pop-ups that open by themselves"></button>
+    </div>
+    <h3 class="label">Search and your things</h3>
+    <div class="row row--action">
+      <div class="row__words"><span class="row__title">Search engine</span><span class="row__line" id="search-line"></span></div>
+      <button class="btn btn--soft btn--sm" data-open="search" type="button">Change</button>
+    </div>
+    <div class="row row--action">
+      <div class="row__words"><span class="row__title">Bookmarks from Chrome</span><span class="row__line" id="import-line">Brought into a folder of their own, so nothing you have is touched.</span></div>
+      <button class="btn btn--soft btn--sm" id="import" type="button">Bring them</button>
+    </div>
+    <div class="row row--action">
+      <div class="row__words"><span class="row__title">Default browser</span><span class="row__line" id="default-line">Checking...</span></div>
+      <button class="btn btn--soft btn--sm" id="make-default" type="button">Make default</button>
+    </div>
+  </div>
+</section>
+
+<!-- Done -->
+<section class="step step--hero step--done" data-step="6" aria-labelledby="h6" hidden>
+  <div class="hero__copy">
+    <h1 id="h6">You're all set.</h1>
+    <p class="lede">Everything you chose here can be changed later in Settings, and this tour is in the menu (&#8943;) whenever you want it again.</p>
+    <div class="cta">
+      <button class="btn btn--ink" id="finish" type="button">Start browsing<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></button>
+    </div>
+  </div>
+  <div class="hero__zep"><div class="halo"></div><img src="zep/laughing.svg" alt="Zep, laughing" width="260" height="244"></div>
+</section>
+
+</main>
+
+<footer class="nav" id="nav" hidden>
+  <button class="btn btn--soft" id="back" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H4M7.5 4.5 4 8l3.5 3.5"/></svg>Back</button>
+  <span class="nav__note">You can change any of this later in Settings.</span>
+  <button class="btn btn--ink" id="next" type="button">Continue<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></button>
+</footer>
+</body>
+</html>

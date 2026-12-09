@@ -319,7 +319,10 @@ class ZephyrusVoicePopup : public views::View {
     ready_->AddChildView(MakeText(u"Zep answers to", m3::Type::kLabelLarge, true));
     auto* scroll = ready_->AddChildView(std::make_unique<views::ScrollView>(
         views::ScrollView::ScrollWithLayers::kEnabled));
-    scroll->SetBackgroundColor(std::nullopt);
+    // The bubble's own colour, so the layer the body scrolls in is opaque:
+    // subpixel text on a see-through layer fringes, and DCHECK-crashes
+    // dev builds.
+    scroll->SetBackgroundColor(kColorZephyrusSurfaceContainer);
     scroll->SetDrawOverflowIndicator(false);
     scroll->SetHorizontalScrollBarMode(views::ScrollView::ScrollBarMode::kDisabled);
     scroll->ClipHeightTo(0, kVoiceRowsHeight);

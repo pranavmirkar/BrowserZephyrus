@@ -18,6 +18,7 @@
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/first_run/first_run.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/shell_integration.h"
@@ -35,6 +36,7 @@
 #include "chrome/browser/ui/views/frame/zephyrus_search_engine_picker.h"
 #include "chrome/browser/ui/views/frame/zephyrus_workspace_manager.h"
 #include "chrome/browser/ui/views/frame/zephyrus_workspace_setup.h"
+#include "chrome/browser/ui/views/frame/zephyrus_welcome_ui.h"
 #include "chrome/browser/zephyrus/agent/bundled_keys.h"
 #include "chrome/browser/zephyrus/agent/chrome_bookmarks_reader.h"
 #include "chrome/browser/zephyrus/agent/lens_model.h"
@@ -1186,8 +1188,14 @@ void ZephyrusOnboarding::ShowIfDue() {
       base::CommandLine::ForCurrentProcess()->HasSwitch(
           agent::kOnboardingForceSwitch);
   PrefService* prefs = profile->GetPrefs();
-  if (agent::ShouldShowOnboarding(*prefs, forced, agent::kOnboardingEnabled)) {
-    Start();
+  // Only on a real first run: a profile made with --no-first-run (every test
+  // and harness launch) never gets a welcome tab it did not ask for.
+  const bool enabled =
+      agent::kOnboardingEnabled && first_run::IsChromeFirstRun();
+  if (agent::ShouldShowOnboarding(*prefs, forced, enabled)) {
+    // The setup is pages in a tab now (chrome://welcome), so the browser stays
+    // in view around it. This full-window view is no longer started.
+    OpenWelcomePage(browser_view_->browser());
   }
 }
 

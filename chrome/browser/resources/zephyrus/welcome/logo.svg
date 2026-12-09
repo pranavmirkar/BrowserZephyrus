@@ -1,0 +1,33 @@
+<!--
+  The Zephyrus app icon. This is the artwork from newbrowserlogo.svg squared
+  up for use as an icon: the tile moved to the origin, the canvas trimmed to
+  it, and the mark's drop shadow clipped to the rounded rect so it falls
+  inside the tile instead of bleeding onto whatever sits behind it.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 464 464" width="464" height="464" role="img" aria-label="Zephyrus">
+  <defs>
+    <linearGradient id="zeph-sky" x1="232" y1="0" x2="232" y2="464" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#121212" />
+      <stop offset="0.25" stop-color="#003978" />
+      <stop offset="0.509615" stop-color="#007AFF" />
+      <stop offset="0.745192" stop-color="#7BBAFF" />
+      <stop offset="1" stop-color="#A9A9A9" />
+    </linearGradient>
+    <clipPath id="zeph-tile">
+      <rect width="464" height="464" rx="86" />
+    </clipPath>
+    <filter id="zeph-mark" x="95" y="-38" width="389" height="667" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="5" dy="6" stdDeviation="8" flood-color="#8f8f8f" flood-opacity="0.1" />
+      <feDropShadow dx="20" dy="22" stdDeviation="15" flood-color="#8f8f8f" flood-opacity="0.09" />
+      <feDropShadow dx="44" dy="50" stdDeviation="20" flood-color="#8f8f8f" flood-opacity="0.05" />
+    </filter>
+  </defs>
+  <g clip-path="url(#zeph-tile)">
+    <rect width="464" height="464" rx="86" fill="url(#zeph-sky)" />
+    <path
+      filter="url(#zeph-mark)"
+      fill="#fff"
+      d="M106 106.408C106 541.607 309.313 254.23 357 106.408C357 24.7688 357 792.805 357 357.605C357 -77.5944 153.687 209.783 106 357.605C106 439.244 106 -328.792 106 106.408Z"
+    />
+  </g>
+</svg>

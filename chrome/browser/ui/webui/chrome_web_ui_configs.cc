@@ -50,6 +50,7 @@
 #include "chrome/browser/ui/webui/zephyrus/privacy_dashboard_ui.h"
 #include "chrome/browser/ui/webui/zephyrus/privacy_internals_ui.h"
 #include "chrome/browser/ui/webui/zephyrus/zepsearch_ui.h"
+#include "chrome/browser/ui/views/frame/zephyrus_welcome_ui.h"
 #include "chrome/browser/ui/webui/policy/policy_ui.h"
 #include "chrome/browser/ui/webui/predictors/predictors_ui.h"
 #include "chrome/browser/ui/webui/regional_capabilities_internals/regional_capabilities_internals_ui.h"
@@ -314,6 +315,7 @@ void RegisterChromeWebUIConfigs() {
   map.AddWebUIConfig(
       std::make_unique<zephyrus_privacy::PrivacyDashboardUIConfig>());
   map.AddWebUIConfig(std::make_unique<zephyrus::search::ZepSearchUIConfig>());
+  map.AddWebUIConfig(std::make_unique<zephyrus::ZephyrusWelcomeUIConfig>());
   map.AddWebUIConfig(std::make_unique<OptimizationGuideInternalsUIConfig>());
   map.AddWebUIConfig(std::make_unique<PasswordManagerInternalsUIConfig>());
   map.AddWebUIConfig(std::make_unique<PolicyUIConfig>());

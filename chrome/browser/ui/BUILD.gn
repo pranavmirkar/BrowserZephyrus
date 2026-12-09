@@ -3567,6 +3567,8 @@ static_library("ui") {
       "views/frame/zephyrus_agent_mascot_overlay.cc",
       "views/frame/zephyrus_agent_mascot_overlay.h",
       "views/frame/zephyrus_onboarding.cc",
+      "views/frame/zephyrus_welcome_ui.cc",
+      "views/frame/zephyrus_welcome_ui.h",
       "views/frame/zephyrus_onboarding.h",
       "views/frame/zephyrus_onboarding_sky.cc",
       "views/frame/zephyrus_onboarding_sky.h",

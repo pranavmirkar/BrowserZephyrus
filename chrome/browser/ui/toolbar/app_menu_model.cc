@@ -6,6 +6,7 @@
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 
 #include "chrome/browser/ui/views/frame/zephyrus_private_workspace.h"
+#include "chrome/browser/ui/views/frame/zephyrus_welcome_ui.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1302,6 +1303,10 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
   if (command_id == IDC_ZEPHYRUS_UI_LAYOUT) {
     return;
   }
+  if (command_id == IDC_ZEPHYRUS_WELCOME_TOUR) {
+    zephyrus::OpenWelcomePage(browser_);
+    return;
+  }
 
   LogMenuMetrics(command_id);
 
@@ -2044,6 +2049,8 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
     case IDC_ZEPHYRUS_UI_LAYOUT:
       // Enabled so its thumbnails are; the row itself does nothing.
       return true;
+    case IDC_ZEPHYRUS_WELCOME_TOUR:
+      return true;
     default:
       return chrome::IsCommandEnabled(browser_, command_id);
   }
@@ -2417,6 +2424,16 @@ void AppMenuModel::Build() {
                                        : vector_icons::kInfoRefreshOldIcon);
 #endif
 #endif
+
+  // Zephyrus: the first-run setup, any time. Normal windows only: a private
+  // window's settings are thrown away, and the page refuses to open there.
+  if (zephyrus::IsTypeNormal(browser_) &&
+      !browser_->GetProfile()->IsOffTheRecord()) {
+    AddItemWithIcon(IDC_ZEPHYRUS_WELCOME_TOUR, u"Welcome tour",
+                    ui::ImageModel::FromVectorIcon(vector_icons::kLightbulbIcon,
+                                                   ui::kColorMenuIcon,
+                                                   kDefaultIconSize));
+  }
 
   AddItemWithStringIdAndVectorIcon(
       this, IDC_OPTIONS, IDS_SETTINGS,

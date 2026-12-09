@@ -167,7 +167,10 @@ class ZephyrusAgentSettings : public views::BubbleDialogDelegateView {
     SetLayoutManager(std::make_unique<views::FillLayout>());
     auto* scroll = AddChildView(std::make_unique<views::ScrollView>(
         views::ScrollView::ScrollWithLayers::kEnabled));
-    scroll->SetBackgroundColor(std::nullopt);
+    // The bubble's own colour, so the layer the body scrolls in is opaque:
+    // subpixel text on a see-through layer fringes, and DCHECK-crashes
+    // dev builds.
+    scroll->SetBackgroundColor(kColorZephyrusSurfaceContainer);
     scroll->SetDrawOverflowIndicator(false);
     scroll->SetHorizontalScrollBarMode(
         views::ScrollView::ScrollBarMode::kDisabled);
