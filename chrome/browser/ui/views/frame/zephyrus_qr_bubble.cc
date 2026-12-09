@@ -833,4 +833,12 @@ void ScanQrCodesOnPage(content::WebContents* web_contents,
   }
 }
 
+void ScanQrCodeInArea(content::WebContents* web_contents,
+                      const gfx::Point& point_in_root_view) {
+  if (ZephyrusQrBubble* card =
+          OpenCard(web_contents, point_in_root_view, Source::kArea)) {
+    card->StartAreaSelection();
+  }
+}
+
 }  // namespace zephyrus

@@ -35,6 +35,12 @@ void ScanQrCodeInImage(content::RenderFrameHost* frame,
 void ScanQrCodesOnPage(content::WebContents* web_contents,
                        const gfx::Point& point_in_root_view);
 
+// "Select an area to scan QR code": straight to the region picker, without
+// looking at the whole page first. The card opens as the instruction, then
+// reads what the person drags out; Esc or the close button cancels both.
+void ScanQrCodeInArea(content::WebContents* web_contents,
+                      const gfx::Point& point_in_root_view);
+
 }  // namespace zephyrus
 
 #endif  // CHROME_BROWSER_UI_VIEWS_FRAME_ZEPHYRUS_QR_BUBBLE_H_

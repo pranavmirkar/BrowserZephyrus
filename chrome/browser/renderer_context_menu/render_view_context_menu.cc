@@ -672,13 +672,14 @@ int UmaEnumForCommand(int key, UmaEnumIdLookupType type) {
        // an entry here RecordUsedItem() hits NOTREACHED, which is fatal.
        {IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR, 172},
        {IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_PAGE, 173},
+       {IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_AREA, 174},
        // To add new items:
        //   - Add one more line above this comment block, using the UMA value
        //     from the line below this comment block.
        //   - Increment the UMA value in that latter line.
        //   - Add the new item to the RenderViewContextMenuItem enum in
        //     tools/metrics/histograms/metadata/ui/enums.xml.
-       {kUmaMaxValueKey, 174}});
+       {kUmaMaxValueKey, 175}});
   // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:RenderViewContextMenuItem)
 
   // LINT.IfChange(ContextMenuOptionDesktop)
@@ -2331,6 +2332,10 @@ void RenderViewContextMenu::AppendImageItems() {
   if (params_.has_image_contents) {
     menu_model_.AddItem(IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR, u"Scan QR code");
   }
+  // Zephyrus: and the region picker beside it, for a code in a picture of a
+  // screen, a corner of a larger image, or something that is not an <img>.
+  menu_model_.AddItem(IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_AREA,
+                      u"Select an area to scan QR code");
 
   // Don't double-add for linked images, which also add the item.
   if (params_.link_url.is_empty()) {
@@ -2638,6 +2643,8 @@ void RenderViewContextMenu::AppendPageItems() {
     // Zephyrus: and read the ones on it.
     menu_model_.AddItem(IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_PAGE,
                         u"Scan QR code on this page");
+    menu_model_.AddItem(IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_AREA,
+                        u"Select an area to scan QR code");
 
     // Translate to language
     if (CanTranslate(/*menu_logging=*/true)) {
@@ -2725,6 +2732,8 @@ void RenderViewContextMenu::AppendPageItems() {
   }
   menu_model_.AddItem(IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_PAGE,
                       u"Scan QR code on this page");
+  menu_model_.AddItem(IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_AREA,
+                      u"Select an area to scan QR code");
   has_sharing_menu_items = true;
 
   // Close out sharing section if appropriate.
@@ -3576,6 +3585,7 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
       return params_.has_image_contents;
 
     case IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_PAGE:
+    case IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_AREA:
       return source_web_contents_ &&
              source_web_contents_->GetRenderWidgetHostView();
 
@@ -4027,6 +4037,11 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
     case IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_PAGE:
       zephyrus::ScanQrCodesOnPage(source_web_contents_,
                                   gfx::Point(params_.x, params_.y));
+      break;
+
+    case IDC_CONTENT_CONTEXT_ZEPHYRUS_SCAN_QR_AREA:
+      zephyrus::ScanQrCodeInArea(source_web_contents_,
+                                 gfx::Point(params_.x, params_.y));
       break;
 
     case IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE:
