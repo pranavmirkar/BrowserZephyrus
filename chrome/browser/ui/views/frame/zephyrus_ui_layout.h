@@ -33,8 +33,8 @@ enum class UiLayout : int {
   // ALL IN ONE STRIP (Safari's Compact). The title bar IS the tab strip: back
   // and forward, then the tabs as favicon chips, with the ACTIVE tab expanded
   // into the address field, then the actions and the window controls, all in
-  // one row. There is no sidebar and no second row, and because the row holds
-  // the tabs the title bar cannot be hidden.
+  // one row. There is no sidebar and no second row. Compact mode hides the
+  // whole row, tabs included, until a top-edge hover brings it back.
   kOneStrip = 3,
   kMaxValue = kOneStrip,
 };

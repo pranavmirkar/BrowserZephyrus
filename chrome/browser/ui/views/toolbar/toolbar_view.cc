@@ -236,7 +236,6 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/layout/fill_layout.h"
 #include "chrome/browser/ui/views/frame/zephyrus_tab_strip.h"
-#include "chrome/browser/ui/views/frame/zephyrus_ui_layout.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_view.h"
@@ -4438,12 +4437,9 @@ void ToolbarView::UpdateZephyrusPinButton() {
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
   const bool pinned =
       !browser_view || browser_view->IsZephyrusTitlebarPinned();
-  // The one-strip title bar holds the tabs, so there is no hiding it.
-  // Read from the pref, not through the BrowserView: this also runs while the
-  // toolbar is being built, before the BrowserView can be found.
-  zephyrus_pin_button_->SetVisible(
-      zephyrus::GetUiLayout(browser_->GetProfile()->GetPrefs()) !=
-      zephyrus::UiLayout::kOneStrip);
+  // Every layout has compact mode, one strip included (its tabs hide with the
+  // bar and return with it).
+  zephyrus_pin_button_->SetVisible(true);
   // Zephyrus: the glyph now REPORTS the state instead of just offering the
   // action. One icon for both states meant the button could only be understood
   // by hovering it for the tooltip -- you could not tell from the title bar

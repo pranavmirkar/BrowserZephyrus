@@ -4192,11 +4192,9 @@ void BrowserView::OnZephyrusUiLayoutChanged() {
   const bool one_strip = IsZephyrusOneStripLayout();
   // Either way the tabs are in a strip, not in the sidebar.
   const bool strip_layout = horizontal || one_strip;
-  // The one-strip title bar HOLDS the tabs, so it cannot be hidden: dock it
-  // first (this hands any lent controls back to the bar).
-  if (one_strip && !zephyrus_titlebar_pinned_) {
-    ToggleZephyrusTitlebarPinned();
-  }
+  // One strip keeps compact mode: unpinned, the whole strip (tabs included)
+  // hides with the title bar and comes back on a top-edge hover, the same as
+  // the horizontal layout. Nothing is lent to the sidebar in either.
   // The strip ends in its own "+", right where new tabs appear; a second one
   // in the title bar would be the same control twice. Set before the sidebar
   // runs below, since its compact chrome only adopts a VISIBLE button.
