@@ -958,10 +958,12 @@ void ToolExecutor::DispatchElement(const std::string& tool,
   // was given up. Choose the option that is now on screen, as a person would.
   if (result.status == Result::Status::kOk && tool == "page.select") {
     const std::string* value = arguments.FindString("value");
+    const std::string* id = arguments.FindString("element_id");
+    const ObservedNode* list = id ? observation_.Find(*id) : nullptr;
     if (value && !value->empty()) {
-      surface_->ObserveQuick(base::BindOnce(&ToolExecutor::OnSelectOpened,
-                                            weak_factory_.GetWeakPtr(), *value,
-                                            std::move(callback)));
+      surface_->ObserveQuick(base::BindOnce(
+          &ToolExecutor::OnSelectOpened, weak_factory_.GetWeakPtr(), *value,
+          list ? list->name : std::string(), std::move(callback)));
       return;
     }
   }
@@ -980,11 +982,25 @@ void ToolExecutor::DispatchElement(const std::string& tool,
 }
 
 void ToolExecutor::OnSelectOpened(std::string value,
+                                  std::string list_name,
                                   ExecuteCallback callback,
                                   Observation fresh) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const std::string wanted =
       base::ToLowerASCII(base::TrimWhitespaceASCII(value, base::TRIM_ALL));
+  // Already chosen: an ordinary <select> takes the value at once, and a click
+  // on one of its options after that re-opens it and undoes the choice.
+  // MEASURED (S6 r_passport_fee, 2026-12-14): every drop-down on the fee
+  // calculator stayed on "Select" and the run spent 58 calls.
+  for (const ObservedNode& node : fresh.elements) {
+    if (node.name == list_name &&
+        base::ToLowerASCII(base::TrimWhitespaceASCII(node.value,
+                                                     base::TRIM_ALL)) ==
+            wanted) {
+      VerifyEntered(std::move(value), std::move(callback));
+      return;
+    }
+  }
   const ObservedNode* option = nullptr;
   for (const ObservedNode& node : fresh.elements) {
     if ((node.role == "option" || node.role == "menuitem") && !node.offscreen &&

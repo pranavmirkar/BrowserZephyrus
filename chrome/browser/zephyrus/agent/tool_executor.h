@@ -201,6 +201,7 @@ class ToolExecutor {
   void VerifyEntered(std::string text, ExecuteCallback callback);
   // After page.select: choose the option a custom drop-down left open.
   void OnSelectOpened(std::string value,
+                      std::string list_name,
                       ExecuteCallback callback,
                       Observation fresh);
   void OnElementReady(std::string tool,
