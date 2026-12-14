@@ -399,10 +399,11 @@ void ToolExecutor::OnDecided(std::string tool,
           SubstituteDetails(*text, usable, &missing);
       if (filled) {
         parsed->Set(key, std::move(*filled));
-      } else if (const std::string key = missing.substr(0, missing.find(':'));
-                 IsDetailKey(key)) {
+      } else if (const std::string missing_key =
+                     missing.substr(0, missing.find(':'));
+                 IsDetailKey(missing_key)) {
         std::move(callback).Run(Failed(
-            my_details_.contains(key)
+            my_details_.contains(missing_key)
                 ? "private details are only filled in for a task about a "
                   "form, and this task is not one. Leave that field."
                 : "the user has not saved {{" + missing +

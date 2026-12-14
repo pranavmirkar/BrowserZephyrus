@@ -5,6 +5,7 @@
 #include "chrome/browser/zephyrus/agent/my_details.h"
 
 #include <algorithm>
+#include <array>
 
 #include "base/base64.h"
 #include "base/json/json_reader.h"
@@ -24,7 +25,7 @@ namespace zephyrus::agent {
 namespace {
 
 constexpr char kDateKey[] = "date_of_birth";
-constexpr const char* kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+constexpr std::array<const char*, 12> kMonths = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
 const DetailField* FieldFor(std::string_view key) {
@@ -63,10 +64,10 @@ std::optional<std::string> FormatDate(const std::string& date,
   if (f == "MM/DD/YYYY") return Two(m) + "/" + Two(d) + "/" + Y;
   if (f == "YYYY-MM-DD") return Y + "-" + Two(m) + "-" + Two(d);
   if (f == "DDMMYYYY") return Two(d) + Two(m) + Y;
-  if (f == "DD MMM YYYY") return Two(d) + " " + kMonths[m - 1] + " " + Y;
+  if (f == "DD MMM YYYY") return Two(d) + " " + kMonths.at(static_cast<size_t>(m - 1)) + " " + Y;
   if (f == "DD") return Two(d);
   if (f == "MM") return Two(m);
-  if (f == "MMM") return std::string(kMonths[m - 1]);
+  if (f == "MMM") return std::string(kMonths.at(static_cast<size_t>(m - 1)));
   if (f == "YYYY") return Y;
   return std::nullopt;
 }
