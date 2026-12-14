@@ -30,6 +30,9 @@ struct ObservedNode {
   std::string role;
   std::string name;
   std::string value;
+  // A link's address. Never shown to the model; lets a click on a link that is
+  // hidden in a closed menu follow it instead of failing.
+  std::string href;
   // "checked", "unchecked" or "mixed" for a checkbox, radio button, switch or
   // pressed-style toggle; empty for everything else. Without it the model cannot
   // tell a box that is already on from one that is off, and clicking "the box" to

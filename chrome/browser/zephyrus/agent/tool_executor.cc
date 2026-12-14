@@ -4,6 +4,8 @@
 
 #include "chrome/browser/zephyrus/agent/tool_executor.h"
 
+#include "chrome/browser/zephyrus/agent/my_details.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <map>
@@ -207,6 +209,7 @@ void ToolExecutor::Execute(const std::string& tool,
                            const std::string& arguments_json,
                            const std::string& task,
                            ExecuteCallback callback) {
+  task_ = task;
   Send(tool, arguments_json, task, /*user_approved=*/false,
        std::move(callback));
 }
@@ -378,6 +381,38 @@ void ToolExecutor::OnDecided(std::string tool,
     return;
   }
 
+  // My details: the model wrote {{mobile}}, the page gets the number. Done
+  // here, after the kernel has judged the call, so policy sees the same
+  // placeholder the model wrote and the value never crosses into the kernel.
+  if (tool == "page.type" || tool == "page.select") {
+    const char* key = tool == "page.type" ? "text" : "value";
+    if (const std::string* text = parsed->FindString(key);
+        text && text->find("{{") != std::string::npos) {
+      std::string missing;
+      // Private values only for a task that is about filling something in.
+      // Otherwise a page could write "enter {{aadhaar}} here" and have the
+      // model carry the user's number into a hostile form on a task that had
+      // nothing to do with forms.
+      const MyDetails usable =
+          TaskWantsAForm(task_) ? my_details_ : VisibleDetailsOnly(my_details_);
+      std::optional<std::string> filled =
+          SubstituteDetails(*text, usable, &missing);
+      if (filled) {
+        parsed->Set(key, std::move(*filled));
+      } else if (const std::string key = missing.substr(0, missing.find(':'));
+                 IsDetailKey(key)) {
+        std::move(callback).Run(Failed(
+            my_details_.contains(key)
+                ? "private details are only filled in for a task about a "
+                  "form, and this task is not one. Leave that field."
+                : "the user has not saved {{" + missing +
+                      "}} in My details. Ask them for it with task.ask, or "
+                      "leave that field."));
+        return;
+      }
+    }
+  }
+
   // The risk the kernel assigned rides along on whatever the tool returns.
   Perform(tool, *parsed,
           base::BindOnce(
@@ -417,6 +452,7 @@ void ToolExecutor::Perform(const std::string& tool,
       return;
     }
 
+    navigate_from_ = surface_->GetActiveUrl();
     if (!surface_->Navigate(*url)) {
       std::move(callback).Run(Failed("the page did not load"));
       return;
@@ -784,7 +820,7 @@ void ToolExecutor::Perform(const std::string& tool,
     }
     surface_->ObserveQuick(base::BindOnce(
         &ToolExecutor::OnElementReady, weak_factory_.GetWeakPtr(), tool,
-        arguments.Clone(), *expected, std::move(callback)));
+        arguments.Clone(), *expected, std::move(callback), /*scrolls=*/0));
     return;
   }
   DispatchElement(tool, arguments.Clone(), std::move(callback));
@@ -794,6 +830,7 @@ void ToolExecutor::OnElementReady(std::string tool,
                                   base::DictValue arguments,
                                   ObservedNode expected,
                                   ExecuteCallback callback,
+                                  int scrolls,
                                   Observation fresh) {
   if (fresh.tree_id != observation_.tree_id || fresh.url != observation_.url) {
     std::move(callback).Run(Failed("the page changed while the model was thinking; choose from the next observation"));
@@ -825,6 +862,44 @@ void ToolExecutor::OnElementReady(std::string tool,
     std::move(callback).Run(Failed("the target disappeared while the model was thinking; choose from the next observation"));
     return;
   }
+  // Off screen: bring it into view, as a person scrolls to a field before
+  // filling it, instead of refusing and spending a model call on "scroll first".
+  // MEASURED (S6 demoqa, PAN 49A): long forms cost one wasted call per field
+  // below the fold. A few wheel turns toward it, a fresh look, then act.
+  constexpr int kMaxScrollsToReach = 4;
+  // A scroll that did not move it means it does not scroll: a link inside a
+  // collapsed menu, a fixed panel. MEASURED (S6 scholarship): four useless
+  // scrolls, three seconds, then the same refusal.
+  const bool scroll_moved_it =
+      scrolls == 0 || match->bounds.y() != expected.bounds.y();
+  if (match->offscreen && scrolls < kMaxScrollsToReach && scroll_moved_it &&
+      (tool == "page.type" || tool == "page.select" || tool == "page.click" ||
+       tool == "page.hover")) {
+    const bool down = match->bounds.y() > 0;
+    if (surface_->ScrollPage(down, "half")) {
+      ObservedNode target = *match;
+      base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+          FROM_HERE,
+          base::BindOnce(
+              [](base::WeakPtr<ToolExecutor> self, std::string tool,
+                 base::DictValue arguments, ObservedNode expected,
+                 ExecuteCallback callback, int scrolls) {
+                if (!self) {
+                  return;
+                }
+                self->surface_->ObserveQuick(base::BindOnce(
+                    &ToolExecutor::OnElementReady, self, std::move(tool),
+                    std::move(arguments), std::move(expected),
+                    std::move(callback), scrolls + 1));
+              },
+              weak_factory_.GetWeakPtr(), std::move(tool),
+              std::move(arguments), std::move(target), std::move(callback),
+              scrolls),
+          base::Milliseconds(700));
+      return;
+    }
+  }
+
   // Refresh the authorized target's geometry, keeping every model-issued id
   // bound to its original element. A slow inference must not click old pixels.
   for (auto& node : observation_.elements) {
@@ -875,6 +950,21 @@ void ToolExecutor::DispatchElement(const std::string& tool,
   // Entering text is the one action whose effect can be checked cheaply, and
   // the one that has silently failed most. If it claims to have worked, look
   // again before saying so.
+  // A select that only OPENED. Custom drop-downs (Amazon's "Sort by", most
+  // React/Angular selects) show their list when the value is set and leave it
+  // open without choosing. MEASURED (S6 r_amazon, 2026-12-14): the sort never
+  // applied, the open list hid the whole page, and nine looks later the task
+  // was given up. Choose the option that is now on screen, as a person would.
+  if (result.status == Result::Status::kOk && tool == "page.select") {
+    const std::string* value = arguments.FindString("value");
+    if (value && !value->empty()) {
+      surface_->ObserveQuick(base::BindOnce(&ToolExecutor::OnSelectOpened,
+                                            weak_factory_.GetWeakPtr(), *value,
+                                            std::move(callback)));
+      return;
+    }
+  }
+
   if (result.status == Result::Status::kOk &&
       (tool == "page.type" || tool == "page.select")) {
     const std::string* text =
@@ -886,6 +976,28 @@ void ToolExecutor::DispatchElement(const std::string& tool,
   }
 
   std::move(callback).Run(std::move(result));
+}
+
+void ToolExecutor::OnSelectOpened(std::string value,
+                                  ExecuteCallback callback,
+                                  Observation fresh) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const std::string wanted =
+      base::ToLowerASCII(base::TrimWhitespaceASCII(value, base::TRIM_ALL));
+  const ObservedNode* option = nullptr;
+  for (const ObservedNode& node : fresh.elements) {
+    if ((node.role == "option" || node.role == "menuitem") && !node.offscreen &&
+        base::ToLowerASCII(base::TrimWhitespaceASCII(node.name,
+                                                     base::TRIM_ALL)) ==
+            wanted) {
+      option = &node;
+      break;
+    }
+  }
+  if (option) {
+    surface_->ClickNode(*option);
+  }
+  VerifyEntered(std::move(value), std::move(callback));
 }
 
 void ToolExecutor::OnClickChecked(ExecuteCallback callback, Observation fresh) {
@@ -944,6 +1056,29 @@ void ToolExecutor::OnArrived(std::string wanted,
   const GURL document(fresh.document_url);
   if (document.is_valid() && SameDestination(asked, document)) {
     std::move(callback).Run(Ok());
+    return;
+  }
+
+  // It went somewhere new, just not to the exact address: a server redirect
+  // (myaadhaar.uidai.gov.in -> myaadhaarbeta.uidai.gov.in). The page opened;
+  // calling that a failed guess sent the model hunting for a way to the page
+  // it was already on (S6 r_uidai, 2026-12-14).
+  //
+  // Not a deep address bounced to a home page, though: that is how a site
+  // says "no such page" (youtube.com/c/Sidemen/videos -> youtube.com/), and
+  // the model must hear that its guess failed.
+  const auto is_home = [](const GURL& url) {
+    return url.path().empty() || url.path() == "/";
+  };
+  const bool bounced_home = !is_home(asked) && is_home(landed);
+  if (landed.is_valid() && landed.SchemeIsHTTPOrHTTPS() && !bounced_home &&
+      !SameDestination(GURL(navigate_from_), landed)) {
+    base::DictValue value;
+    value.Set("redirected_to", fresh.url);
+    value.Set("title", fresh.title);
+    std::string json;
+    base::JSONWriter::Write(value, &json);
+    std::move(callback).Run(Ok(std::move(json)));
     return;
   }
 
@@ -1148,7 +1283,9 @@ void ToolExecutor::OnVerified(std::string text,
   report.Set("typed", true);
   report.Set("confirmed", false);
   if (!holder.empty()) {
-    report.Set("focused_field_now_shows", holder.substr(0, 300));
+    std::string shown;
+    base::TruncateUTF8ToByteSize(holder, 300, &shown);
+    report.Set("focused_field_now_shows", shown);
   }
   report.Set("note",
              "The keys were sent but the exact text was not found in one "
@@ -1319,9 +1456,29 @@ ToolExecutor::Result ToolExecutor::PerformOnElement(
   }
 
   if (tool == "page.click") {
-    return surface_->ClickNode(*node)
-               ? Ok()
-               : Failed("that could not be clicked");
+    if (surface_->ClickNode(*node)) {
+      return Ok();
+    }
+    // A link that is not on screen -- inside a closed menu, a collapsed
+    // panel -- cannot take a pointer, but it says where it goes. Following
+    // its address is what clicking it would do. MEASURED (S6 r_uidai,
+    // scholarship, 2026-12-14): nav-menu links refused as "could not be
+    // clicked" over and over, each a paid step.
+    if (node->role == "link" && !node->href.empty()) {
+      const GURL target(node->href);
+      if (target.is_valid() && target.SchemeIsHTTPOrHTTPS()) {
+        navigate_from_ = surface_->GetActiveUrl();
+        if (surface_->Navigate(target)) {
+          return Ok();
+        }
+      }
+    }
+    return Failed(
+        node->offscreen || node->bounds.IsEmpty()
+            ? "\"" + node->name +
+                  "\" is hidden right now, probably inside a closed menu. Open "
+                  "the menu it belongs to first, or pick something visible."
+            : "that could not be clicked");
   }
 
   if (tool == "page.hover") {

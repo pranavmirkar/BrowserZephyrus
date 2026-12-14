@@ -4,6 +4,8 @@
 
 #include "chrome/browser/zephyrus/agent/tool_runner_impl.h"
 
+#include "chrome/browser/zephyrus/agent/my_details.h"
+
 #include <utility>
 
 #include "base/check.h"
@@ -100,16 +102,24 @@ void ToolRunnerImpl::Observe(int32_t level, ObserveCallback callback) {
       "page.observe",
       base::StrCat({"{\"level\":", base::NumberToString(level), "}"}), task_,
       base::BindOnce(
-          [](ObserveCallback done, ToolExecutor::Result result) {
+          [](base::WeakPtr<ToolRunnerImpl> self, ObserveCallback done,
+             ToolExecutor::Result result) {
             // An Observation the browser could not take is an empty one, not an
             // error. It offers nothing, so every element id the model could
             // name is ungrounded and gets refused on the next call.
-            std::move(done).Run(result.status ==
-                                        ToolExecutor::Result::Status::kOk
-                                    ? std::move(result.value_json)
-                                    : std::string("{}"));
+            std::string json =
+                result.status == ToolExecutor::Result::Status::kOk
+                    ? std::move(result.value_json)
+                    : std::string("{}");
+            // A field Zep filled from My details shows its placeholder, not
+            // the user's number, in what the model reads.
+            if (self) {
+              json = RedactDetails(std::move(json),
+                                   self->executor_->my_details());
+            }
+            std::move(done).Run(std::move(json));
           },
-          std::move(callback)));
+          weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void ToolRunnerImpl::Execute(const std::string& tool,
@@ -128,6 +138,12 @@ void ToolRunnerImpl::Execute(const std::string& tool,
 void ToolRunnerImpl::OnFinished(std::string tool,
                                 ExecuteCallback callback,
                                 ToolExecutor::Result result) {
+  if (!executor_->my_details().empty()) {
+    result.value_json =
+        RedactDetails(std::move(result.value_json), executor_->my_details());
+    result.message =
+        RedactDetails(std::move(result.message), executor_->my_details());
+  }
   mojom::ToolOutcomePtr outcome = ToMojo(std::move(result));
   if (observer_) {
     observer_->OnAgentToolFinished(tool, *outcome);

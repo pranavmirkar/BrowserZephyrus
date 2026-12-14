@@ -25,6 +25,13 @@ enum class Sensitivity {
   kPaymentCard,
   // A person's name, which is the hardest of these and the least certain.
   kPersonalName,
+  // A government ID: Aadhaar, PAN, passport. Found by the field's label, or a
+  // value shaped like a PAN (ABCDE1234F).
+  kIdNumber,
+  // A date of birth, by its label.
+  kBirthDate,
+  // A home address, by its label ("Address line 1", "PIN code").
+  kAddress,
   // Plain text on the page (not in any control) that looks like an email
   // address, a phone number or a card number. It has no element to classify, so
   // it is found by its own words and painted over where it is drawn.

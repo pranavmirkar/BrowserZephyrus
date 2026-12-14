@@ -369,5 +369,29 @@ TEST(SanitizerTest, TheRealValueIsKeptForTheBrowserAndNeverSerialised) {
   }
 }
 
+// Government forms (2026-12-14): the label decides before anything is typed,
+// and a PAN is recognised by its shape.
+TEST(SanitizerTest, GovernmentIdsBirthDatesAndAddressesArePrivate) {
+  ObservedNode aadhaar;
+  aadhaar.role = "textbox";
+  aadhaar.name = "Aadhaar Number";
+  EXPECT_EQ(ClassifyElement(aadhaar), Sensitivity::kIdNumber);
+  ObservedNode dob;
+  dob.role = "textbox";
+  dob.name = "Date of Birth / Incorporation / Formation (DD/MM/YYYY)";
+  EXPECT_EQ(ClassifyElement(dob), Sensitivity::kBirthDate);
+  ObservedNode pin;
+  pin.role = "textbox";
+  pin.name = "PIN Code";
+  EXPECT_EQ(ClassifyElement(pin), Sensitivity::kAddress);
+  EXPECT_EQ(ClassifyText("ABCDE1234F"), Sensitivity::kIdNumber);
+  // Not every ten characters are a PAN.
+  EXPECT_EQ(ClassifyText("Bangalore1"), Sensitivity::kNone);
+  ObservedNode company;
+  company.role = "textbox";
+  company.name = "Company";
+  EXPECT_EQ(ClassifyElement(company), Sensitivity::kNone);
+}
+
 }  // namespace
 }  // namespace zephyrus::agent

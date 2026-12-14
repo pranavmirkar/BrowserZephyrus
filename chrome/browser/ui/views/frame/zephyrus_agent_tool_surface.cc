@@ -187,6 +187,15 @@ constexpr base::TimeDelta kLoadSettleTimeout = base::Seconds(2.5);
 // Observation says so honestly (`loading`), which the model can act on.
 constexpr base::TimeDelta kSettleDeadline = base::Milliseconds(1500);
 
+// Arriving on a new page gets longer: the question is whether the REST of the
+// page has shown up, and on a real connection that takes seconds. MEASURED
+// (S6 r_yt_channel, 2026-12-14): a YouTube watch page was observed 1.5 s in,
+// still titled "YouTube" with one "Play" button, and the model -- shown an
+// empty page -- pressed Back on the video it had been asked to play. Ends as
+// soon as the arrival signature (url, title, element count) holds still, so a
+// fast page pays nothing extra.
+constexpr base::TimeDelta kArrivalDeadline = base::Milliseconds(4500);
+
 // How the browser decides a page has finished reacting.
 //
 // Every wait used to key off a LOAD, and a single-page app never loads: on
@@ -293,7 +302,7 @@ constexpr base::TimeDelta kGraceAfterNavigatingAction = base::Milliseconds(700);
 // flight, because the document had finished and the application had not. Two
 // looks 150ms apart agreed with each other, and agreement was being read as
 // completion.
-constexpr base::TimeDelta kGraceAfterArriving = base::Seconds(3);
+constexpr base::TimeDelta kGraceAfterArriving = base::Milliseconds(4500);
 
 // Consecutive looks that must agree before a just-arrived page is believed.
 //
@@ -930,6 +939,25 @@ void BrowserToolSurface::OnSnapshot(ObserveCallback callback,
       {observation.url, " >< ", observation.title, " >< ",
        base::NumberToString(observation.elements.size())});
 
+  // The address moved but the page is still the one the model last saw: same
+  // title, same number of things on it. A single-page app swaps its URL first
+  // and its content later. MEASURED (S6 r_yt_song, 2026-12-14): a YouTube
+  // Short opened, the look agreed with itself three times while the results
+  // page was still the only thing in the tree, and the model -- shown the
+  // search results under a /shorts/ address -- pressed Back on the video.
+  // Same title and the same first few things, not just as many: many apps
+  // keep one title everywhere, and the element list is capped.
+  bool still_the_old_page =
+      has_previous_ && observation.url != previous_.url &&
+      observation.title == previous_.title &&
+      observation.elements.size() == previous_.elements.size();
+  for (size_t i = 0; still_the_old_page && i < 8 &&
+                     i < observation.elements.size();
+       ++i) {
+    still_the_old_page =
+        observation.elements[i].name == previous_.elements[i].name;
+  }
+
   bool stable = false;
   if (just_arrived) {
     if (arrival_signature == arrival_signature_) {
@@ -938,7 +966,7 @@ void BrowserToolSurface::OnSnapshot(ObserveCallback callback,
       arrival_signature_ = arrival_signature;
       stable_rounds_ = 0;
     }
-    stable = stable_rounds_ >= kStableRoundsOnArrival;
+    stable = stable_rounds_ >= kStableRoundsOnArrival && !still_the_old_page;
     // Kept current so the ordinary rule below resumes cleanly afterwards.
     settle_signature_ = signature;
   } else {
@@ -955,7 +983,8 @@ void BrowserToolSurface::OnSnapshot(ObserveCallback callback,
       !stable || still_fetching || navigating || awaiting_navigation;
 
   if (still_moving && settle_rounds_ < rounds_allowed &&
-      base::TimeTicks::Now() - settle_started_ < kSettleDeadline) {
+      base::TimeTicks::Now() - settle_started_ <
+          (just_arrived ? kArrivalDeadline : kSettleDeadline)) {
     ++settle_rounds_;
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,

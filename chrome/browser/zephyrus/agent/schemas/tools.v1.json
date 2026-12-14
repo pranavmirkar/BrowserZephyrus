@@ -497,14 +497,14 @@
     },
     {
       "name": "task.complete",
-      "description": "Declare the task finished and report the result. Call it as soon as the page in front of you has what the task asked for. Give the answer itself (the figure, the name, or what you did), and the addresses of your sources when you used more than one page. Say only what you actually did. If there is nothing to report, finishing without an answer is still finishing.",
+      "description": "Declare the task finished and report the result. Call it as soon as the page in front of you has what the task asked for. Write to the user the way a helpful person would: one to three short, plain sentences, the answer or what you did first. No element ids, tool names or technical words. If something is left for them to do -- a CAPTCHA, an OTP, pressing Submit -- say so plainly at the end. Give a source link only when you used several pages. Say only what you actually did.",
       "risk": "R0",
       "parameters": {
         "type": "object",
         "properties": {
           "answer": {
             "type": "string",
-            "description": "The result for the user: the answer itself, with sources when you used several pages."
+            "description": "What the user reads: the answer or what you did, in plain friendly words, plus anything left for them to do."
           }
         },
         "required": [],

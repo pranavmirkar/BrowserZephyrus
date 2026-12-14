@@ -1033,6 +1033,16 @@ TEST_F(ToolExecutorTest, ARedirectIsNotAFailedNavigation) {
   EXPECT_EQ(result.status, Status::kOk) << result.message;
 }
 
+// myaadhaar.uidai.gov.in sends you to myaadhaarbeta.uidai.gov.in. The page
+// opened; calling it a failed guess sent the model hunting (S6 r_uidai).
+TEST_F(ToolExecutorTest, ARedirectToAnotherSiteIsStillArriving) {
+  surface_.lands_on = "https://myaadhaarbeta.uidai.gov.in/";
+  ToolExecutor::Result result =
+      Run("browser.navigate", R"({"url":"https://myaadhaar.uidai.gov.in/"})");
+  EXPECT_EQ(result.status, Status::kOk) << result.message;
+  EXPECT_NE(result.value_json.find("myaadhaarbeta"), std::string::npos);
+}
+
 TEST_F(ToolExecutorTest, ArrivingWhereAskedIsSuccess) {
   surface_.lands_on = "https://example.org/docs/spec";
   ToolExecutor::Result result =

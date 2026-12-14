@@ -61,6 +61,7 @@
 #include "base/task/single_thread_task_executor.h"
 #include "base/values.h"
 #include "chrome/services/zephyrus_agent/kernel/src/lib.rs.h"
+#include "chrome/services/zephyrus_agent/utf8_safe.h"
 #include "chrome/services/zephyrus_agent/public/mojom/agent_kernel.mojom.h"
 #include "chrome/services/zephyrus_agent/task_loop.h"
 #include "mojo/core/embedder/embedder.h"

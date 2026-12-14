@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "chrome/services/zephyrus_agent/agent_kernel_service.h"
+#include "chrome/services/zephyrus_agent/utf8_safe.h"
 
 #include <string>
 #include <utility>
@@ -43,20 +44,20 @@ void AgentKernelService::GetContractInfo(GetContractInfoCallback callback) {
 void AgentKernelService::Decide(mojom::PolicyRequestPtr request,
                                 DecideCallback callback) {
   PolicyRequest bridged;
-  bridged.tool = ::rust::String(request->tool);
-  bridged.arguments_json = ::rust::String(request->arguments_json);
-  bridged.task = ::rust::String(request->task);
-  bridged.url = ::rust::String(request->url);
+  bridged.tool = ::rust::String(Utf8Safe(request->tool));
+  bridged.arguments_json = ::rust::String(Utf8Safe(request->arguments_json));
+  bridged.task = ::rust::String(Utf8Safe(request->task));
+  bridged.url = ::rust::String(Utf8Safe(request->url));
   bridged.elements.reserve(request->elements.size());
   for (const mojom::ObservedElementPtr& element : request->elements) {
     ObservedElement bridged_element;
-    bridged_element.id = ::rust::String(element->id);
-    bridged_element.role = ::rust::String(element->role);
-    bridged_element.name = ::rust::String(element->name);
+    bridged_element.id = ::rust::String(Utf8Safe(element->id));
+    bridged_element.role = ::rust::String(Utf8Safe(element->role));
+    bridged_element.name = ::rust::String(Utf8Safe(element->name));
     // Carried across, because the policy decides on it. Dropping it here would
     // have left the rule that refuses to type card details reading an empty
     // string forever -- green in its own Rust tests, dead in the browser.
-    bridged_element.sensitivity = ::rust::String(element->sensitivity);
+    bridged_element.sensitivity = ::rust::String(Utf8Safe(element->sensitivity));
     bridged.elements.push_back(std::move(bridged_element));
   }
 

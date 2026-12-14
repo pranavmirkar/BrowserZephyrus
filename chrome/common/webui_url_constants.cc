@@ -166,6 +166,7 @@ base::span<const base::cstring_view> ChromeURLHosts() {
       kChromeUIZephyrusPrivacyHost,
       kChromeUIZepSearchHost,
       kChromeUIZephyrusWelcomeHost,
+      kChromeUIZephyrusMyDetailsHost,
       kChromeUIOmniboxAimEligibilityPage,
 #if !BUILDFLAG(IS_ANDROID)
       kChromeUIOnDeviceInternalsHost,

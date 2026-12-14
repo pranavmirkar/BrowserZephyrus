@@ -194,6 +194,10 @@
       </if>
       <include name="IDR_WEBSTORE_MANIFEST" file="resources\webstore_app\manifest.json" type="BINDATA" />
       <!-- Zephyrus: chrome://welcome, the first-run setup. -->
+      <!-- Zephyrus: chrome://my-details, saved details for filling forms. -->
+      <include name="IDR_ZEPHYRUS_MY_DETAILS_HTML" file="resources\zephyrus\my_details\my_details.html" type="BINDATA" compress="gzip" />
+      <include name="IDR_ZEPHYRUS_MY_DETAILS_CSS" file="resources\zephyrus\my_details\my_details.css" type="BINDATA" compress="gzip" />
+      <include name="IDR_ZEPHYRUS_MY_DETAILS_JS" file="resources\zephyrus\my_details\my_details.js" type="BINDATA" compress="gzip" />
       <include name="IDR_ZEPHYRUS_WELCOME_HTML" file="resources\zephyrus\welcome\welcome.html" type="BINDATA" compress="gzip" />
       <include name="IDR_ZEPHYRUS_WELCOME_CSS" file="resources\zephyrus\welcome\welcome.css" type="BINDATA" compress="gzip" />
       <include name="IDR_ZEPHYRUS_WELCOME_JS" file="resources\zephyrus\welcome\welcome.js" type="BINDATA" compress="gzip" />

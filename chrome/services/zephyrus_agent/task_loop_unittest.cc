@@ -471,6 +471,29 @@ TEST_F(TaskLoopTest, TheWayOutIsNeverTheToolThatJustFailed) {
   }
 }
 
+// wss.mahadiscom.in (S6, 2026-12-14): the field is labelled in Marathi, three
+// bytes a character. The history line cut its name at 60 BYTES, split a
+// character in half, and the invalid UTF-8 aborted the kernel the moment the
+// next prompt crossed into Rust. The user saw "the agent stopped unexpectedly".
+TEST_F(TaskLoopTest, ALabelInDevanagariDoesNotKillTheKernel) {
+  runner_.observation_json =
+      R"({"url":"https://wss.example/bill","title":"Bill","elements":[)"
+      "{\"id\":\"e28\",\"role\":\"textbox\",\"name\":\""
+      "\u0917\u094d\u0930\u093e\u0939\u0915 \u0915\u094d\u0930\u092e\u093e"
+      "\u0902\u0915 (\u0967\u0968 \u0905\u0902\u0915\u0940) \u0917\u094d"
+      "\u0930\u093e\u0939\u0915 \u0915\u094d\u0930\u092e\u093e\u0902\u0915"
+      "\"}]}";
+  mojom::TaskOutcomePtr outcome = Run({
+      R"({"name":"page.type","arguments":{"element_id":"e28","text":"170012345678"}})",
+      R"({"name":"task.complete","arguments":{"answer":"entered"}})",
+  });
+  ASSERT_TRUE(outcome);
+  EXPECT_EQ(outcome->status, mojom::TaskStatus::kCompleted);
+  for (const std::string& prompt : model_->user_prompts) {
+    EXPECT_TRUE(base::IsStringUTF8AllowingNoncharacters(prompt));
+  }
+}
+
 TEST_F(TaskLoopTest, ARefusalNamesSomethingRealToActOn) {
   // "Look at the elements listed in the OBSERVATION" is advice. A model that is
   // stuck is stuck precisely because it is not getting from the observation to

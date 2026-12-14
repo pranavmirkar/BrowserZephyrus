@@ -5,6 +5,8 @@
 #include "chrome/browser/ui/views/frame/zephyrus_browser_compat.h"
 #include "chrome/browser/ui/views/frame/zephyrus_agent_panel.h"
 
+#include "chrome/browser/zephyrus/agent/plain_words.h"
+
 #include <optional>
 #include <utility>
 
@@ -1120,26 +1122,15 @@ void ZephyrusAgentPanel::OnTaskFinished(mojom::TaskOutcomePtr outcome) {
   {
     const int seconds = static_cast<int>(
         (base::TimeTicks::Now() - task_started_).InSeconds());
-    spent = base::StrCat({base::NumberToString(outcome->steps),
-                          outcome->steps == 1 ? " step" : " steps", " · ",
+    // How long it took, which a person cares about; steps and tokens are for
+    // the trace.
+    spent = base::StrCat({"Took ",
                           seconds >= 60
                               ? base::StrCat({base::NumberToString(seconds / 60),
                                               " min ",
                                               base::NumberToString(seconds % 60),
                                               " s"})
                               : base::StrCat({base::NumberToString(seconds), " s"})});
-    if (outcome->usage) {
-      const uint64_t tokens = outcome->usage->input + outcome->usage->output +
-                              outcome->usage->cache_read +
-                              outcome->usage->cache_write;
-      if (tokens > 0) {
-        spent += tokens >= 1000
-                     ? base::StrCat({" · ",
-                                     base::NumberToString(tokens / 1000), "k tokens"})
-                     : base::StrCat({" · ", base::NumberToString(tokens),
-                                     " tokens"});
-      }
-    }
   }
 
   RecordTurn(*outcome);
@@ -1181,14 +1172,14 @@ void ZephyrusAgentPanel::OnTaskFinished(mojom::TaskOutcomePtr outcome) {
     case mojom::TaskStatus::kAskedTheUser:
       AddLine(PlainAnswer(outcome->message), LineKind::kAnswer);
       AddLine(spent, LineKind::kStep);
-      SayAnswer(PlainAnswer(outcome->message));
+      // The bubble is a glance: the first sentence or two. The panel has all.
+      SayAnswer(zephyrus::agent::BubbleText(PlainAnswer(outcome->message)));
       break;
     case mojom::TaskStatus::kOutOfSteps:
-      AddLine("Stopped after " + base::NumberToString(outcome->steps) +
-                  " steps without finishing.",
-              LineKind::kStep);
-      SayAnswer("Stopped after " + base::NumberToString(outcome->steps) +
-                " steps without finishing.");
+      AddLine(zephyrus::agent::FriendlyStop("stopped after steps"),
+              LineKind::kAnswer);
+      SayAnswer(zephyrus::agent::BubbleText(
+          zephyrus::agent::FriendlyStop("stopped after steps")));
       break;
     case mojom::TaskStatus::kCancelled:
       // The controller's own message ("you stopped it") is written for a log
@@ -1201,8 +1192,12 @@ void ZephyrusAgentPanel::OnTaskFinished(mojom::TaskOutcomePtr outcome) {
       break;
     case mojom::TaskStatus::kNeedsApproval:
     case mojom::TaskStatus::kFailed:
-      AddLine(outcome->message, LineKind::kStep);
-      SayAnswer(outcome->message);
+      // The loop's own reason ("stopped: it kept proposing the same
+      // page.scroll call") is for the trace; the person gets plain words.
+      AddLine(zephyrus::agent::FriendlyStop(outcome->message),
+              LineKind::kAnswer);
+      SayAnswer(zephyrus::agent::BubbleText(
+          zephyrus::agent::FriendlyStop(outcome->message)));
       break;
   }
 }
@@ -1493,14 +1488,15 @@ void ZephyrusAgentPanel::ShowApprovalCard(
   }
   const bool was_at_bottom = IsLogAtBottom();
   approval_answer_ = std::move(answer);
-  approval_reason_->SetText(base::UTF8ToUTF16(reason));
+  approval_reason_->SetText(
+      base::UTF8ToUTF16(zephyrus::agent::ApprovalText(reason)));
   approval_->SetVisible(true);
   // The same question, where the person is looking. Either place answers it, and
   // whichever does first ends it in both.
   if (ZephyrusMascotBubble* bubble = Bubble()) {
     bubble->ShowQuestion(
         handoff ? u"Your turn" : u"Allow this step?",
-        base::UTF8ToUTF16(reason), handoff ? u"Continue" : u"Allow once",
+        base::UTF8ToUTF16(zephyrus::agent::ApprovalText(reason)), handoff ? u"Continue" : u"Allow once",
         handoff ? u"Cancel task" : u"Not now",
         base::BindRepeating(&ZephyrusAgentPanel::AnswerApproval,
                             weak_factory_.GetWeakPtr()));

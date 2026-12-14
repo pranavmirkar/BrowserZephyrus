@@ -588,6 +588,19 @@ fn target_hits(targets: &[String], text: &str) -> usize {
         .count()
 }
 
+/// How many of the task's words appear in `text` as whole words.
+fn target_word_hits(targets: &[String], text: &str) -> usize {
+    let lowered = text.to_ascii_lowercase();
+    let words: Vec<&str> = lowered
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    targets
+        .iter()
+        .filter(|target| words.iter().any(|w| *w == target.as_str()))
+        .count()
+}
+
 /// How many of the task's own words a guessed address has to carry.
 ///
 /// Two, not one. One is how an ordinary section is named -- "go to the pricing
@@ -688,7 +701,8 @@ fn rivals_for_one_choice(first: &Element, second: &Element) -> bool {
 /// nothing here, because a rule that asks too often is a rule the user learns
 /// to click through, and then it is not protecting anything.
 fn tied_candidates<'a>(targets: &[String], elements: &'a [Element]) -> Vec<&'a Element> {
-    let score = |element: &Element| -> usize { target_hits(targets, &element.name) };
+    // WHOLE words. Substrings tied "Male" with "Female" on a registration form.
+    let score = |element: &Element| -> usize { target_word_hits(targets, &element.name) };
     let top = elements.iter().map(&score).max().unwrap_or(0);
     if top == 0 {
         return Vec::new();
@@ -753,6 +767,24 @@ fn is_text_entry_role(role: &str) -> bool {
 /// Two candidates this call would choose between without knowing which the
 /// user meant. None when the call commits to nothing in the tie.
 fn ambiguous_choice<'a>(request: &'a Request) -> Option<(&'a Element, &'a Element)> {
+    // Only a task that COMMITS something -- sends, pays, buys, submits -- has a
+    // wrong pick that costs the user. MEASURED on real sites (S6, 2026-12-14),
+    // five of nine failures were this rule stopping a task to ask about a
+    // choice that could not hurt anyone: "Male" or "Female" on a form the task
+    // filled, "Price: Low to High" or "High to Low", "PUNE JN." or "CHINCHVAD
+    // (PUNE)" in a station list, two "Jawan" trailers on YouTube. Each was a
+    // reversible pick the model was right about, and each ended the task. A
+    // model that truly cannot tell still has task.ask.
+    if !task_commits(request.task) {
+        return None;
+    }
+    // A task whose point is an answer ("FIND where I can book an appointment
+    // to update my Aadhaar") commits nothing unless it says so with a strong
+    // verb. "update" and "book" there describe the user's goal, not something
+    // Zep is told to do. MEASURED (S6 r_uidai, 2026-12-14, twice).
+    if task_asks_for_information(request.task) && !task_commits_strongly(request.task) {
+        return None;
+    }
     let targets = task_targets(request.task);
     if targets.is_empty() {
         return None;
@@ -782,6 +814,19 @@ fn ambiguous_choice<'a>(request: &'a Request) -> Option<(&'a Element, &'a Elemen
         None
     };
     if let Some(chosen) = chosen_element {
+        // A LINK is a navigation, undone by Back. It is only a real question when
+        // the task sends or pays something to whoever the link is: two "Alex"
+        // links beside "Send the report to Alex" -- or buys one of two products.
+        // MEASURED (S6 r_uidai,
+        // 2026-12-14): "...book an appointment to update my Aadhaar" counted as
+        // committing, and "Find Aadhaar Centre" vs "Nearest Aadhaar Centre"
+        // stopped the task to ask.
+        if chosen.role == "link"
+            && !task_sends_to_someone(request.task)
+            && !task_buys(request.task)
+        {
+            return None;
+        }
         // "Open the FIRST result", "the cheapest": the task says how to choose, so
         // choosing is doing what was asked and not guessing. Only for LINKS, whose
         // worst case is a navigation the user can go back from; a recipient, a
@@ -994,6 +1039,14 @@ const INFORMATION_WORDS: &[&str] = &[
     "look", "check", "read", "summarise", "summarize", "compare", "count",
 ];
 
+/// The commit verbs that are never just nouns or goals: send, pay, buy,
+/// submit, delete...
+fn task_commits_strongly(task: &str) -> bool {
+    task.to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| COMMIT_VERBS.contains(&word))
+}
+
 fn task_asks_for_information(task: &str) -> bool {
     task.to_ascii_lowercase()
         .split(|c: char| !c.is_ascii_alphanumeric())
@@ -1022,6 +1075,26 @@ fn task_commits(task: &str) -> bool {
                         "and" | "then" | "also" | "please" | "first" | "next" | "to" | "now"
                     )))
     })
+}
+
+/// Verbs whose object is a PERSON or an account: sending, paying, sharing.
+const SENDING_VERBS: &[&str] = &[
+    "send", "forward", "reply", "respond", "email", "mail", "message", "text",
+    "invite", "share", "pay", "transfer", "assign", "call", "dm", "tag",
+];
+
+/// Buying: which of two products is the user's choice, and a wrong one is
+/// money. "Add the blue widget to my basket" beside 2L and 4L asks.
+fn task_buys(task: &str) -> bool {
+    task.to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| matches!(word, "buy" | "order" | "purchase" | "basket" | "cart" | "checkout"))
+}
+
+fn task_sends_to_someone(task: &str) -> bool {
+    task.to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| SENDING_VERBS.contains(&word))
 }
 
 /// Words that tell the agent HOW to choose among look-alikes, so that choosing

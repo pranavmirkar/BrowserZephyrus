@@ -252,6 +252,9 @@ inline constexpr char kChromeUIZepSearchURL[] = "chrome://zepsearch/";
 // "Welcome tour").
 inline constexpr char kChromeUIZephyrusWelcomeHost[] = "welcome";
 inline constexpr char kChromeUIZephyrusWelcomeURL[] = "chrome://welcome/";
+// Zephyrus: the person's saved details for filling forms.
+inline constexpr char kChromeUIZephyrusMyDetailsHost[] = "my-details";
+inline constexpr char kChromeUIZephyrusMyDetailsURL[] = "chrome://my-details/";
 inline constexpr char kChromeUIOmniboxAimEligibilityPage[] =
     "omnibox/aim-eligibility";
 inline constexpr char kChromeUIOmniboxPopupHost[] = "omnibox-popup.top-chrome";

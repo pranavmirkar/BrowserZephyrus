@@ -32,6 +32,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/zephyrus_agent_settings.h"
+#include "chrome/browser/ui/views/frame/zephyrus_my_details_ui.h"
 #include "chrome/browser/ui/views/frame/zephyrus_search_engine_picker.h"
 #include "chrome/browser/ui/views/frame/zephyrus_voice_setup.h"
 #include "chrome/browser/ui/views/frame/zephyrus_workspace_manager.h"
@@ -374,6 +375,8 @@ class WelcomeHandler : public content::WebUIMessageHandler {
       ShowAgentSettings(view, anchor);
     } else if (what == "voice") {
       ShowVoiceSetup(view, anchor);
+    } else if (what == "details") {
+      OpenMyDetailsPage(view->browser());
     } else if (what == "workspace") {
       if (ZephyrusWorkspaceManager* manager =
               view->zephyrus_workspace_manager()) {

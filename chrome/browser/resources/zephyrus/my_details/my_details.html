@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My details</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="my_details.css">
+<script type="module" src="my_details.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>My details</h1>
+    <p class="lead">Fill these in once and Zep can complete forms for you, from scholarship applications to bill payments.</p>
+    <p class="privacy"><strong>Private by design.</strong> Everything here is encrypted on this computer. Fields marked <span class="lock" aria-hidden="true"></span> are never sent to the AI: Zep writes a placeholder and the browser types the real value straight into the form.</p>
+  </header>
+  <form id="form" autocomplete="off">
+    <section>
+      <h2>Name</h2>
+      <div class="grid" data-group="name"></div>
+    </section>
+    <section>
+      <h2>Personal</h2>
+      <div class="grid" data-group="personal"></div>
+    </section>
+    <section>
+      <h2>Contact and address</h2>
+      <div class="grid" data-group="address"></div>
+    </section>
+    <section>
+      <h2>ID numbers</h2>
+      <div class="grid" data-group="ids"></div>
+    </section>
+    <div class="bar">
+      <span id="status" role="status" aria-live="polite"></span>
+      <button type="button" id="clear" class="quiet">Clear all</button>
+      <button type="submit" id="save">Save</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

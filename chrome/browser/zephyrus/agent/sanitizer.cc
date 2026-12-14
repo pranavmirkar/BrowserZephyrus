@@ -42,7 +42,47 @@ constexpr LabelHint kLabelHints[] = {
     {"last name", Sensitivity::kPersonalName},
     {"surname", Sensitivity::kPersonalName},
     {"given name", Sensitivity::kPersonalName},
+    // What government forms ask for (2026-12-14). Masked in the screenshot and
+    // hidden from the model the moment the field is on screen, filled from My
+    // details or typed by hand.
+    {"aadhaar", Sensitivity::kIdNumber},
+    {"aadhar", Sensitivity::kIdNumber},
+    {"pan number", Sensitivity::kIdNumber},
+    {"pan card", Sensitivity::kIdNumber},
+    {"pan no", Sensitivity::kIdNumber},
+    {"permanent account number", Sensitivity::kIdNumber},
+    {"passport number", Sensitivity::kIdNumber},
+    {"passport no", Sensitivity::kIdNumber},
+    {"date of birth", Sensitivity::kBirthDate},
+    {"birth date", Sensitivity::kBirthDate},
+    {"d.o.b", Sensitivity::kBirthDate},
+    {"address line", Sensitivity::kAddress},
+    {"street address", Sensitivity::kAddress},
+    {"residential address", Sensitivity::kAddress},
+    {"permanent address", Sensitivity::kAddress},
+    {"house no", Sensitivity::kAddress},
+    {"flat no", Sensitivity::kAddress},
+    {"pin code", Sensitivity::kAddress},
+    {"pincode", Sensitivity::kAddress},
+    {"postal code", Sensitivity::kAddress},
+    {"zip code", Sensitivity::kAddress},
 };
+
+// ABCDE1234F: five letters, four digits, a letter.
+bool LooksLikePan(std::string_view text) {
+  std::string_view trimmed = base::TrimWhitespaceASCII(text, base::TRIM_ALL);
+  if (trimmed.size() != 10) {
+    return false;
+  }
+  for (size_t i = 0; i < 10; ++i) {
+    const bool letter = base::IsAsciiAlpha(trimmed[i]);
+    const bool digit = base::IsAsciiDigit(trimmed[i]);
+    if ((i < 5 || i == 9) ? !letter : !digit) {
+      return false;
+    }
+  }
+  return true;
+}
 
 bool LooksLikeEmail(std::string_view text) {
   const size_t at = text.find('@');
@@ -148,6 +188,12 @@ std::string_view DescribeSensitivity(Sensitivity kind) {
       return "personal_name";
     case Sensitivity::kPageText:
       return "page_text";
+    case Sensitivity::kIdNumber:
+      return "id_number";
+    case Sensitivity::kBirthDate:
+      return "birth_date";
+    case Sensitivity::kAddress:
+      return "address";
   }
   NOTREACHED();
 }
@@ -260,6 +306,9 @@ Sensitivity ClassifyText(std::string_view text) {
   const std::string lowered = base::ToLowerASCII(text);
   if (LooksLikeEmail(lowered)) {
     return Sensitivity::kEmail;
+  }
+  if (LooksLikePan(text)) {
+    return Sensitivity::kIdNumber;
   }
   if (IsMostlyNumeric(text)) {
     const size_t digits = CountDigits(text);

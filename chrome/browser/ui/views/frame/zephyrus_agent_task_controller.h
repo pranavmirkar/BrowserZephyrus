@@ -240,6 +240,8 @@ class ZephyrusAgentTaskController : public mojom::AgentModel,
   // must stop the resume from sending anything.
   int workspace_id_ = 0;
   mojom::TaskMemoryPtr memory_;
+  // The user's saved form details for this task (see my_details.h).
+  MyDetails my_details_;
   uint64_t tokens_remaining_ = 0;
 
   base::WeakPtrFactory<ZephyrusAgentTaskController> weak_factory_{this};

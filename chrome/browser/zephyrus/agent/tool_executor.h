@@ -15,6 +15,7 @@
 #include "base/sequence_checker.h"
 #include "base/values.h"
 #include "chrome/browser/zephyrus/agent/agent_kernel_client.h"
+#include "chrome/browser/zephyrus/agent/my_details.h"
 #include "chrome/browser/zephyrus/agent/observation.h"
 #include "chrome/browser/zephyrus/agent/tool_surface.h"
 #include "chrome/services/zephyrus_agent/public/mojom/agent_kernel.mojom.h"
@@ -67,6 +68,11 @@ class ToolExecutor {
     base::RepeatingCallback<int(const std::string&)> forget;
   };
   void SetMemory(MemorySink sink) { memory_ = std::move(sink); }
+
+  // The user's saved form details: placeholders in page.type/page.select are
+  // filled from these, and ToolRunnerImpl hides them in what goes back.
+  void SetMyDetails(MyDetails details) { my_details_ = std::move(details); }
+  const MyDetails& my_details() const { return my_details_; }
 
   ToolExecutor(AgentKernelClient* kernel, ToolSurface* surface);
   ~ToolExecutor();
@@ -193,10 +199,15 @@ class ToolExecutor {
                Observation fresh);
 
   void VerifyEntered(std::string text, ExecuteCallback callback);
+  // After page.select: choose the option a custom drop-down left open.
+  void OnSelectOpened(std::string value,
+                      ExecuteCallback callback,
+                      Observation fresh);
   void OnElementReady(std::string tool,
                       base::DictValue arguments,
                       ObservedNode expected,
                       ExecuteCallback callback,
+                      int scrolls,
                       Observation fresh);
   // Arguments by value: this is posted across a delay, so it has to own
   // them. See OnElementReady.
@@ -225,6 +236,12 @@ class ToolExecutor {
 
   Observation observation_;
   MemorySink memory_;
+  MyDetails my_details_;
+  // The user's task, as last given to Execute.
+  std::string task_;
+  // Where the active tab was when the last navigation started, to tell a
+  // redirect (somewhere new) from a navigation that never happened.
+  std::string navigate_from_;
 
   raw_ptr<AgentKernelClient> kernel_;
   raw_ptr<ToolSurface> surface_;

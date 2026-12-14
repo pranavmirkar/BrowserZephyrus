@@ -78,6 +78,91 @@ TEST(ObservationTest, IssuesIdsInDocumentOrder) {
   EXPECT_EQ(observation.elements[1].role, "button");
 }
 
+// passportindia.gov.in's fee calculator: each <select> sits in a table cell
+// beside a cell of text, with no <label for>. Unnamed, they were dropped, and
+// the agent spent 56 calls hunting for drop-downs it was never shown.
+TEST(ObservationTest, NamesAnUnlabelledFieldFromTheTextBesideIt) {
+  ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
+  ui::AXNodeData row = MakeNode(2, ax::mojom::Role::kRow);
+  ui::AXNodeData label_cell = MakeNode(3, ax::mojom::Role::kCell);
+  ui::AXNodeData label_text =
+      MakeNode(4, ax::mojom::Role::kStaticText, "Application Type *");
+  ui::AXNodeData field_cell = MakeNode(5, ax::mojom::Role::kCell);
+  ui::AXNodeData select = MakeNode(6, ax::mojom::Role::kComboBoxSelect);
+  // A radio button is read the other way: its words come after it.
+  ui::AXNodeData radio = MakeNode(7, ax::mojom::Role::kRadioButton);
+  ui::AXNodeData radio_text = MakeNode(8, ax::mojom::Role::kStaticText, "Male");
+  root.child_ids = {2, 7, 8};
+  row.child_ids = {3, 5};
+  label_cell.child_ids = {4};
+  field_cell.child_ids = {6};
+
+  ui::AXTreeUpdate update;
+  update.root_id = 1;
+  update.nodes = {root, row, label_cell, label_text, field_cell, select, radio,
+                  radio_text};
+  update.has_tree_data = true;
+  update.tree_data.tree_id = ui::AXTreeID::CreateNewAXTreeID();
+  Observation observation =
+      BuildObservation(update, "https://example.org/fee", "Fee",
+                       kMaxObservedElements, kMaxObservedTextLength);
+
+  ASSERT_EQ(observation.elements.size(), 2u);
+  EXPECT_EQ(observation.elements[0].role, "combobox");
+  EXPECT_EQ(observation.elements[0].name, "Application Type");
+  EXPECT_EQ(observation.elements[1].role, "radio");
+  EXPECT_EQ(observation.elements[1].name, "Male");
+}
+
+// A model describes what it wants instead of quoting a name. The whole-string
+// test found nothing for any such query.
+TEST(ObservationTest, FindMatchesADescriptionByItsWords) {
+  Observation observation = Build({
+      MakeNode(2, ax::mojom::Role::kComboBoxSelect, "Title"),
+      MakeNode(3, ax::mojom::Role::kTextField, "First Name"),
+      MakeNode(4, ax::mojom::Role::kLink, "Help"),
+  });
+  std::vector<const ObservedNode*> found = observation.Matching(
+      "Title dropdown (Shri, Smt, Kum) in applicant information");
+  ASSERT_FALSE(found.empty());
+  EXPECT_EQ(found[0]->name, "Title");
+  // An exact name still wins on its own, as before.
+  found = observation.Matching("first name");
+  ASSERT_EQ(found.size(), 1u);
+  EXPECT_EQ(found[0]->name, "First Name");
+  // And a description that shares nothing finds nothing.
+  EXPECT_TRUE(observation.Matching("Contact us link in the footer").empty());
+}
+
+// myaadhaar.uidai.gov.in: the tiles are <div>s with click listeners. Offered
+// as buttons, named by what they show; a box that only wraps a real link is
+// left alone so the link is offered once.
+TEST(ObservationTest, AClickableBoxIsOfferedAsAButton) {
+  ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
+  ui::AXNodeData tile = MakeNode(2, ax::mojom::Role::kGenericContainer);
+  tile.SetDefaultActionVerb(ax::mojom::DefaultActionVerb::kClick);
+  ui::AXNodeData words =
+      MakeNode(3, ax::mojom::Role::kStaticText, "Book an Appointment");
+  ui::AXNodeData wrapper = MakeNode(4, ax::mojom::Role::kGenericContainer);
+  wrapper.SetDefaultActionVerb(ax::mojom::DefaultActionVerb::kClick);
+  ui::AXNodeData link = MakeNode(5, ax::mojom::Role::kLink, "Help");
+  root.child_ids = {2, 4};
+  tile.child_ids = {3};
+  wrapper.child_ids = {5};
+  ui::AXTreeUpdate update;
+  update.root_id = 1;
+  update.nodes = {root, tile, words, wrapper, link};
+  update.has_tree_data = true;
+  update.tree_data.tree_id = ui::AXTreeID::CreateNewAXTreeID();
+  Observation observation =
+      BuildObservation(update, "https://example.org/", "T",
+                       kMaxObservedElements, kMaxObservedTextLength);
+  ASSERT_EQ(observation.elements.size(), 2u);
+  EXPECT_EQ(observation.elements[0].role, "button");
+  EXPECT_EQ(observation.elements[0].name, "Book an Appointment");
+  EXPECT_EQ(observation.elements[1].role, "link");
+}
+
 TEST(ObservationTest, LeavesOutRolesThatAreNotControls) {
   // A page is mostly structure. Offering it would bury the handful of controls
   // that matter under a page's worth of divs.

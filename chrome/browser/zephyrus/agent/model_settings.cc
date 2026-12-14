@@ -4,6 +4,8 @@
 
 #include "chrome/browser/zephyrus/agent/model_settings.h"
 
+#include "chrome/browser/zephyrus/agent/my_details.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -58,6 +60,7 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(kMascotSkinPref, "zep");
   registry->RegisterStringPref(kMascotLensFillPref, "static");
   registry->RegisterBooleanPref(kMemoryPref, true);
+  RegisterMyDetailsPrefs(registry);
   registry->RegisterDictionaryPref(kCloudKeysPref);
   registry->RegisterListPref(kCloudWorkspacesPref);
   registry->RegisterBooleanPref(kCloudWorkspacesCustomisedPref, false);

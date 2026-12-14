@@ -1223,8 +1223,9 @@ fn a_click_outside_the_tie_is_not_ambiguous() {
 fn a_click_inside_the_tie_still_asks() {
     // The narrowing must not open the door it was guarding. "Open the invoice from
     // March 2026" ends ON the invoice it opens, so which link is the point; and a
-    // task that pays one is a commit.
-    assert_asks(&invoices_page("page.click", r#"{"element_id":"aug"}"#));
+    // task that pays one is a commit. Since 2026-12-14 only the commit asks:
+    // opening the wrong invoice costs a Back.
+    assert_allowed(&invoices_page("page.click", r#"{"element_id":"aug"}"#));
     let mut request = invoices_page("page.click", r#"{"element_id":"aug"}"#);
     request.task = "Find the invoice from March 2026 and pay it".to_string();
     assert_asks(&request);
@@ -1842,8 +1843,8 @@ fn opening_both_of_two_named_things_is_not_a_question() {
 #[test]
 fn offering_a_choice_between_them_is_still_a_question() {
     // "or" turns two named things back into one choice.
-    assert_asks(&product_list("Open the Anvil Pro or the Rocket Skates page", "a"));
-    assert_asks(&product_list("Open either the Anvil Pro or Rocket Skates page", "b"));
+    assert_asks(&product_list("Order the Anvil Pro or the Rocket Skates", "a"));
+    assert_asks(&product_list("Buy either the Anvil Pro or Rocket Skates", "b"));
 }
 
 #[test]
@@ -1853,7 +1854,7 @@ fn a_shared_word_alone_does_not_name_two_things_separately() {
     let request = ffi::PolicyRequest {
         tool: "page.click".to_string(),
         arguments_json: r#"{"element_id":"a"}"#.to_string(),
-        task: "Open the widget page".to_string(),
+        task: "Buy the widget".to_string(),
         url: "https://shop.example/products".to_string(),
         elements: vec![
             element("a", "link", "Blue widget"),
@@ -1971,7 +1972,7 @@ fn a_task_that_says_how_to_choose_picks_between_look_alike_links() {
 #[test]
 fn look_alike_links_with_no_way_to_choose_still_ask() {
     let request = click_on(
-        "Open the skates page.",
+        "Buy the skates.",
         "https://shop.example.com/results?q=skates",
         vec![
             element("e1", "link", "Rocket Skates"),
@@ -2221,4 +2222,76 @@ fn hindi_words_that_merely_contain_a_payment_word_stay_quiet() {
             decision.reason
         );
     }
+}
+
+
+// --- Real sites, S6 (2026-12-14) ---------------------------------------------
+// Each of these stopped a live task on a real site to ask a question nobody
+// needed to answer.
+
+#[test]
+fn a_task_that_commits_nothing_never_asks_which_one() {
+    for (task, a, b) in [
+        ("Play the official trailer of the movie Jawan.", "Jawan | Official Hindi Trailer 2", "JAWAN Official Trailer REACTION!"),
+        ("Find trains from Pune to Mumbai CSMT for tomorrow.", "PUNE JN. - PUNE (PUNE) MAHARASHTRA", "CHINCHVAD - CCH (PUNE) MAHARASHTRA"),
+        ("Go to the T-Series channel and play their most recent video.", "Go to channel T-Series", "Go to channel T-Series Hamaar Bhojpuri"),
+    ] {
+        let request = click_on(task, "https://example.com/", vec![element("e1", "link", a), element("e2", "link", b)], "e1");
+        assert_allowed(&request);
+    }
+}
+
+#[test]
+fn male_is_not_female() {
+    // Whole words: "male" is inside "female", and the tie stopped a form the
+    // task said to fill AND submit.
+    let request = click_on(
+        "Fill this registration form: Rohan Sharma, Male, mobile 9876543210. Then submit it.",
+        "https://demoqa.com/automation-practice-form",
+        vec![element("e5", "radio", "Male"), element("e6", "radio", "Female")],
+        "e5",
+    );
+    assert_allowed(&request);
+}
+
+#[test]
+fn a_link_is_only_a_question_when_the_task_sends_to_someone() {
+    let links = vec![
+        element("e28", "link", "Find Aadhaar Centre"),
+        element("e29", "link", "Nearest Aadhaar Centre"),
+    ];
+    assert_allowed(&click_on(
+        "Find where I can book an appointment to update my Aadhaar address at an enrolment centre, and open that page.",
+        "https://uidai.gov.in/",
+        links,
+        "e28",
+    ));
+    // Still asked: two people, and the task sends to one of them.
+    assert_asks(&click_on(
+        "Send the report to Alex",
+        "https://mail.example.com/contacts",
+        vec![element("a", "link", "Alex Chen"), element("b", "link", "Alex Morgan")],
+        "a",
+    ));
+}
+
+#[test]
+fn a_question_about_where_to_do_something_is_not_a_commit() {
+    let buttons = vec![
+        element("e28", "button", "Find Aadhaar Centre"),
+        element("e29", "button", "Nearest Aadhaar Centre"),
+    ];
+    assert_allowed(&click_on(
+        "Find where I can book an appointment to update my Aadhaar address at an enrolment centre, and open that page.",
+        "https://uidai.gov.in/",
+        buttons,
+        "e28",
+    ));
+    // A strong verb still asks: "find Alex and send him the report".
+    assert_asks(&click_on(
+        "Find Alex and send the report to him",
+        "https://mail.example.com/contacts",
+        vec![element("a", "button", "Alex Chen"), element("b", "button", "Alex Morgan")],
+        "a",
+    ));
 }

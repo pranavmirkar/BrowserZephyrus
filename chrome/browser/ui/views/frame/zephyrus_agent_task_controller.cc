@@ -16,6 +16,8 @@
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/views/frame/zephyrus_agent_memory_access.h"
+#include "chrome/browser/zephyrus/agent/my_details.h"
+#include "chrome/browser/zephyrus/agent/plain_words.h"
 #include "chrome/browser/zephyrus/agent/agent_memory.h"
 #include "chrome/browser/zephyrus/agent/model_settings.h"
 #include "components/prefs/pref_service.h"
@@ -149,6 +151,7 @@ void ZephyrusAgentTaskController::Begin() {
   kernel_client_ = std::make_unique<AgentKernelClient>();
   executor_ = std::make_unique<ToolExecutor>(kernel_client_.get(),
                                              surface_.get());
+  executor_->SetMyDetails(my_details_);
   // What the agent asks to have remembered goes to this profile's long-term
   // memory, for this workspace -- unless the person has switched memory off, and
   // a private profile's memory has no file to write to.
@@ -246,6 +249,20 @@ void ZephyrusAgentTaskController::OnEncryptorForTask(
       encryptor ? LoadApiKey(*browser_->GetProfile()->GetPrefs(), *encryptor,
                              cloud_config_->kind)
                 : std::nullopt;
+  // My details, decrypted with the same keystore as the API key. The private
+  // values go to the executor only; the model is given the prompt block.
+  if (encryptor) {
+    if (std::optional<MyDetails> details =
+            LoadMyDetails(*browser_->GetProfile()->GetPrefs(), *encryptor)) {
+      my_details_ = std::move(*details);
+    }
+  }
+  if (!my_details_.empty()) {
+    if (!memory_) {
+      memory_ = mojom::TaskMemory::New();
+    }
+    memory_->my_details = DetailsPromptBlock(my_details_);
+  }
   // The system network context: no Workspace's cookies or cache, whichever
   // Workspace the task runs in. The provider is not a site the user visits.
   transport_ = ModelTransport::Create(
@@ -481,13 +498,15 @@ void ZephyrusAgentTaskController::OnAgentLooked() {
   // usable tool call. A real run spent EIGHT of twenty steps that way and the
   // panel showed a column of identical "Looking at the page" lines, which reads
   // as the browser being slow rather than the model saying nothing.
+  // In the trace only: a person should not read "step wasted" or a column of
+  // identical "Looking at the page" lines (the mascot already shows thinking).
   if (looked_before_ && !acted_since_look_) {
-    Report("The model did not choose an action -- step wasted");
+    AgentTrace("PANEL: The model did not choose an action -- step wasted\n");
   }
   looked_before_ = true;
   acted_since_look_ = false;
 
-  Report("Looking at the page");
+  AgentTrace("PANEL: Looking at the page\n");
   if (delegate_) {
     delegate_->OnAgentActivity(Delegate::Activity::kLooking, std::string());
   }
@@ -511,13 +530,21 @@ void ZephyrusAgentTaskController::OnAgentToolStarted(
   // and that is worth seeing rather than hiding. Silently swallowing it is what
   // made a wasted step look like a slow one.
   if (tool == "page.observe") {
-    Report("Asked to look again (not needed -- the page is already shown)");
+    AgentTrace(
+        "PANEL: Asked to look again (not needed -- the page is already "
+        "shown)\n");
     return;
   }
-  // Name the target. Watching a browser act on its own, "Clicking something" is
-  // the moment you most want to know WHAT.
-  Report(target.empty() ? PlainName(tool)
-                        : PlainName(tool) + ": " + target);
+  // In plain words, with the target named the way a person would say it, and
+  // never a tool name (plain_words.cc). The raw form stays in the trace.
+  AgentTrace("PANEL: " +
+             (target.empty() ? PlainName(tool)
+                             : PlainName(tool) + ": " + target) +
+             "\n");
+  const std::string line = ProgressLine(tool, arguments_json, target);
+  if (!line.empty() && delegate_) {
+    delegate_->OnAgentProgress(line);
+  }
 }
 
 void ZephyrusAgentTaskController::OnAgentToolFinished(
@@ -532,13 +559,16 @@ void ZephyrusAgentTaskController::OnAgentToolFinished(
   // Only failures and refusals are worth a line. Success is visible in what
   // happens next; a log that narrates every success buries the one line that
   // explains why the agent stopped.
+  // Messages written for the model ("that element is not on the page -- look
+  // at it first") stay in the trace. The model reads them and tries another
+  // way; the person sees the next thing it does.
   if (outcome.status == mojom::ToolStatus::kDenied) {
-    Report("Refused: " + outcome.message);
+    AgentTrace("PANEL: Refused: " + outcome.message + "\n");
     if (delegate_) {
       delegate_->OnAgentActivity(Delegate::Activity::kRefused, tool);
     }
   } else if (outcome.status == mojom::ToolStatus::kFailed) {
-    Report("Could not: " + outcome.message);
+    AgentTrace("PANEL: Could not: " + outcome.message + "\n");
     if (delegate_) {
       delegate_->OnAgentActivity(Delegate::Activity::kFailed, tool);
     }

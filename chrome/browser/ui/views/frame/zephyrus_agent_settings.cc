@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/frame/zephyrus_agent_settings.h"
 
+#include "chrome/browser/ui/views/frame/zephyrus_my_details_ui.h"
+
 #include <algorithm>
 #include <array>
 #include <memory>
@@ -277,6 +279,23 @@ class ZephyrusAgentSettings : public views::BubbleDialogDelegateView {
     forget_memory_->SetProperty(views::kCrossAxisAlignmentKey,
                                 views::LayoutAlignment::kStart);
     RefreshMemoryCount();
+    // My details: what forms ask for, saved once. It opens as a page because a
+    // twenty-field form does not belong in a popup.
+    auto* details = body->AddChildView(std::make_unique<views::MdTextButton>(
+        base::BindRepeating(
+            [](ZephyrusAgentSettings* self) {
+              if (self->browser_view_ && self->browser_view_->browser()) {
+                zephyrus::OpenMyDetailsPage(self->browser_view_->browser());
+              }
+              if (self->GetWidget()) {
+                self->GetWidget()->Close();
+              }
+            },
+            base::Unretained(this)),
+        u"My details for forms"));
+    details->SetProperty(views::kMarginsKey, gfx::Insets::TLBR(4, 0, 0, 0));
+    details->SetProperty(views::kCrossAxisAlignmentKey,
+                         views::LayoutAlignment::kStart);
     privacy_ = body->AddChildView(MakeText(std::u16string(), m3::Type::kBodySmall));
 
     forget_ = body->AddChildView(std::make_unique<views::MdTextButton>(

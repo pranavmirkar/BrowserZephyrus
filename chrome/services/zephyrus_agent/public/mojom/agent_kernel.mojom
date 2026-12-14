@@ -229,6 +229,10 @@ struct TaskMemory {
   string continuing;
   // Notes the agent wrote in the previous task, so a follow-up still has them.
   string notes;
+  // "My details" for forms, as the block the model reads (DetailsPromptBlock):
+  // the user's saved choices, and placeholders for the private values, which
+  // never leave the browser.
+  string my_details;
 };
 
 struct TaskOutcome {

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_split.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/values.h"
@@ -70,6 +72,24 @@ constexpr RoleName kOfferedRoles[] = {
 
 
 // The word for this node's role, or empty if it is not something we offer.
+bool IsOfferedRole(ax::mojom::Role role);
+
+// Whether a link, button or form control sits inside `node`.
+bool ContainsOfferedControl(const ui::AXNode& node, int depth = 0) {
+  if (depth > 0 && !node.IsIgnored() && IsOfferedRole(node.GetRole())) {
+    return true;
+  }
+  if (depth > 8) {
+    return false;
+  }
+  for (const ui::AXNode* child : node.children()) {
+    if (child && ContainsOfferedControl(*child, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::string RoleNameFor(const ui::AXNode& node) {
   const ax::mojom::Role role = node.GetRole();
   // An editable region that is not an <input>: a contenteditable root, which is
@@ -100,6 +120,22 @@ std::string RoleNameFor(const ui::AXNode& node) {
       return "button";
     }
   }
+  // A box that handles clicks but says nothing about being a control: the
+  // tiles of a single-page app ("Book an Appointment", "Plan Enrolment" on
+  // myaadhaar.uidai.gov.in) are <div>s with a click listener. They were never
+  // offered, and the agent spent twenty finds looking for them (S6 r_uidai,
+  // 2026-12-14). Blink marks a node with its own listener as kClick; a box
+  // that only CONTAINS a control is left alone, the control is offered.
+  if ((role == ax::mojom::Role::kGenericContainer ||
+       role == ax::mojom::Role::kGroup || role == ax::mojom::Role::kListItem ||
+       role == ax::mojom::Role::kImage || role == ax::mojom::Role::kSection ||
+       role == ax::mojom::Role::kFigure || role == ax::mojom::Role::kArticle ||
+       role == ax::mojom::Role::kCell || role == ax::mojom::Role::kHeading) &&
+      node.data().GetDefaultActionVerb() ==
+          ax::mojom::DefaultActionVerb::kClick &&
+      !ContainsOfferedControl(node)) {
+    return "button";
+  }
   for (const RoleName& entry : kOfferedRoles) {
     if (entry.role != role) {
       continue;
@@ -116,6 +152,15 @@ std::string RoleNameFor(const ui::AXNode& node) {
     return entry.name;
   }
   return std::string();
+}
+
+bool IsOfferedRole(ax::mojom::Role role) {
+  for (const RoleName& entry : kOfferedRoles) {
+    if (entry.role == role) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // The longest name the model is shown.
@@ -405,6 +450,97 @@ std::string DescribeNode(const ui::AXNode& node) {
       node.GetStringAttribute(ax::mojom::StringAttribute::kDescription));
 }
 
+bool IsFormControlRole(std::string_view role) {
+  return role == "textbox" || role == "searchbox" || role == "combobox" ||
+         role == "spinbutton" || role == "checkbox" || role == "radio" ||
+         role == "switch" || role == "listbox" || role == "slider";
+}
+
+bool IsFormControlNode(const ui::AXNode& node) {
+  return !node.IsIgnored() && IsFormControlRole(RoleNameFor(node));
+}
+
+bool ContainsFormControl(const ui::AXNode& node, int depth = 0) {
+  if (IsFormControlNode(node)) {
+    return true;
+  }
+  if (depth > 6) {
+    return false;
+  }
+  for (const ui::AXNode* child : node.children()) {
+    if (child && ContainsFormControl(*child, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// The short text a person reads as a label: the last line, without the "*"
+// and ":" that mark required fields, and only if it is short enough to BE a
+// label rather than a paragraph.
+std::string AsLabel(std::string text, bool take_first_line) {
+  std::vector<std::string> lines = base::SplitString(
+      text, "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
+  if (lines.empty()) {
+    return std::string();
+  }
+  std::string line = take_first_line ? lines.front() : lines.back();
+  base::TrimString(line, " \t*:\xC2\xA0", &line);
+  if (line.empty() || line.size() > 80) {
+    return std::string();
+  }
+  return Shorten(line, 80);
+}
+
+// The nearest text before (or, for a checkbox or radio, first after) a
+// control, looking outward a few levels: a label cell beside the control's
+// cell, a <span> before an <input>. Stops at another form control, whose text
+// belongs to it.
+std::string NearbyLabel(const ui::AXNode& node, bool after_first) {
+  const ui::AXNode* current = &node;
+  for (int level = 0; current && current->parent() && level < 4; ++level) {
+    const ui::AXNode* parent = current->parent();
+    const auto& siblings = parent->children();
+    size_t at = 0;
+    while (at < siblings.size() && siblings[at] != current) {
+      ++at;
+    }
+    if (at == siblings.size()) {
+      return std::string();
+    }
+    auto look = [&](const ui::AXNode* sibling) -> std::optional<std::string> {
+      if (!sibling || sibling->data().IsInvisible()) {
+        return std::nullopt;
+      }
+      if (ContainsFormControl(*sibling)) {
+        return std::string();  // belongs to another control: give up
+      }
+      std::string label = AsLabel(sibling->GetTextContentUTF8(), after_first);
+      if (label.empty()) {
+        return std::nullopt;
+      }
+      return label;
+    };
+    if (after_first) {
+      for (size_t i = at + 1; i < siblings.size(); ++i) {
+        if (auto found = look(siblings[i])) {
+          if (!found->empty()) {
+            return *found;
+          }
+          break;
+        }
+      }
+    }
+    for (size_t i = at; i-- > 0;) {
+      if (auto found = look(siblings[i])) {
+        return *found;
+      }
+    }
+    current = parent;
+  }
+  return std::string();
+}
+
 // True for the parts of a page that are the same on every page of the site.
 //
 // Navigation rails, headers and footers. A person skips these without noticing;
@@ -558,6 +694,24 @@ void Collect(const ui::AXTree& tree,
                           : Shorten("editable: " + text, 80);
     }
 
+    // A form control with no label of its own is named by the words a person
+    // reads beside it. MEASURED on passportindia.gov.in's fee calculator: four
+    // <select>s sat in table cells next to "Application Type", "Type of
+    // Service"... with no <label for>, so they had no accessible name, were
+    // dropped below, and the agent spent 56 calls hunting for drop-downs it
+    // was never shown. Government forms are built like this everywhere.
+    // A clickable box (see RoleNameFor) has no name of its own; what it
+    // shows is what a person would call it.
+    if (name.empty() && role == "button" &&
+        node.data().GetDefaultActionVerb() ==
+            ax::mojom::DefaultActionVerb::kClick) {
+      name = Shorten(node.GetTextContentUTF8(), 80);
+    }
+    if (name.empty() && IsFormControlRole(role)) {
+      name = NearbyLabel(node, /*after_first=*/role == "checkbox" ||
+                                   role == "radio" || role == "switch");
+    }
+
     // A control with nothing to call it is one the model cannot choose between.
     // Text fields used to be offered anyway, on the theory that an input is
     // identifiable by being the only one -- which is false on a real page, and
@@ -574,6 +728,10 @@ void Collect(const ui::AXTree& tree,
         observed.posted = PostedAgeIn(observed.detail);
         observed.name = std::move(name);
         observed.value = std::move(value);
+        if (role == "link") {
+          observed.href =
+              node.GetStringAttribute(ax::mojom::StringAttribute::kUrl);
+        }
         switch (node.data().GetCheckedState()) {
           case ax::mojom::CheckedState::kTrue:
             observed.state = "checked";
@@ -839,6 +997,81 @@ std::vector<const ObservedNode*> Observation::Matching(
         base::ToLowerASCII(node.name).find(needle) != std::string::npos ||
         node.role == needle) {
       matches.push_back(&node);
+    }
+  }
+  if (!matches.empty()) {
+    return matches;
+  }
+
+  // Nothing holds the query whole: score by its words. Models describe what
+  // they want ("Title dropdown (Shri, Smt, Kum) in applicant information"),
+  // and the whole-string test matched nothing on every such query -- MEASURED
+  // across S6 (2026-12-14), runs of five to ten empty finds, each a paid step.
+  // Words that name a KIND of control match the role instead of the name.
+  static constexpr std::string_view kNoise[] = {
+      "the", "a", "an", "of", "in", "on", "at", "to", "for", "or", "and", "with",
+      "near", "under", "above", "top", "bottom", "page", "section", "area",
+      "labelled", "labeled", "titled", "called", "named", "this", "that", "e.g",
+      "eg", "any", "anywhere", "icon", "option", "options", "text"};
+  struct RoleWord {
+    std::string_view word;
+    std::string_view role;
+  };
+  static constexpr RoleWord kRoleWords[] = {
+      {"dropdown", "combobox"}, {"drop", "combobox"},  {"select", "combobox"},
+      {"combo", "combobox"},    {"list", "combobox"},  {"button", "button"},
+      {"link", "link"},         {"field", "textbox"},  {"textbox", "textbox"},
+      {"input", "textbox"},     {"box", "textbox"},    {"checkbox", "checkbox"},
+      {"radio", "radio"},       {"tab", "tab"},        {"menu", "menuitem"}};
+  std::vector<std::string> words;
+  std::vector<std::string_view> roles;
+  for (const std::string& word : base::SplitString(
+           needle, " ,()/\"'|:;.", base::TRIM_WHITESPACE,
+           base::SPLIT_WANT_NONEMPTY)) {
+    bool skip = word.size() < 2;
+    for (std::string_view noise : kNoise) {
+      skip = skip || word == noise;
+    }
+    for (const RoleWord& role_word : kRoleWords) {
+      if (word == role_word.word) {
+        roles.push_back(role_word.role);
+        skip = true;
+      }
+    }
+    if (!skip) {
+      words.push_back(word);
+    }
+  }
+  if (words.empty()) {
+    return matches;
+  }
+  std::vector<std::pair<int, const ObservedNode*>> scored;
+  int best = 0;
+  for (const ObservedNode& node : elements) {
+    const std::string name = base::ToLowerASCII(node.name);
+    int score = 0;
+    for (const std::string& word : words) {
+      if (name.find(word) != std::string::npos) {
+        score += 2;
+      }
+    }
+    if (score == 0) {
+      continue;
+    }
+    for (std::string_view role : roles) {
+      if (node.role == role) {
+        score += 1;
+      }
+    }
+    best = std::max(best, score);
+    scored.emplace_back(score, &node);
+  }
+  // Only the strong ones: at least half the best score, best first.
+  std::stable_sort(scored.begin(), scored.end(),
+                   [](const auto& a, const auto& b) { return a.first > b.first; });
+  for (const auto& [score, node] : scored) {
+    if (score * 2 >= best && matches.size() < 12) {
+      matches.push_back(node);
     }
   }
   return matches;
