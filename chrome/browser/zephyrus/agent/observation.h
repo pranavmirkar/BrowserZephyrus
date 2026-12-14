@@ -130,6 +130,9 @@ struct ObservedNode {
   // afterwards, which turns "the click did nothing" into "that is covered,
   // deal with the thing on top first".
   bool obscured = false;
+  // ...and what is on top is a pop-up (calendar, menu, list, dialog). A click
+  // aimed at this would land on the pop-up instead.
+  bool under_popup = false;
 
   // A label shared by elements that are repetitions of the same thing, or
   // empty. `group_size` is how many are in that set.

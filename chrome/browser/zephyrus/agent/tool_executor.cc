@@ -18,6 +18,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
+#include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/json/json_writer.h"
 #include "base/strings/strcat.h"
@@ -819,6 +820,25 @@ void ToolExecutor::Perform(const std::string& tool,
       std::move(callback).Run(Failed("that element is not on the page"));
       return;
     }
+    // A submit with fields still empty that the TASK gave values for.
+    // MEASURED (S6 r_demoqa, 2026-12-14): the model pressed Submit with State,
+    // City and Subjects blank although the task named all three. Said once per
+    // button: a second press is the model's informed choice.
+    if (tool == "page.click" && LooksLikeSubmit(expected->name) &&
+        warned_submits_.insert(expected->name).second) {
+      const std::vector<std::string> empty = EmptyFieldsTheTaskNames();
+      if (!empty.empty()) {
+        std::string list;
+        for (const std::string& name : empty) {
+          base::StrAppend(&list, {list.empty() ? "" : ", ", "\"", name, "\""});
+        }
+        std::move(callback).Run(Failed(
+            "not pressed yet: the task gives values for fields that are still "
+            "empty (" + list + "). Fill them first, then press \"" +
+            expected->name + "\" again."));
+        return;
+      }
+    }
     surface_->ObserveQuick(base::BindOnce(
         &ToolExecutor::OnElementReady, weak_factory_.GetWeakPtr(), tool,
         arguments.Clone(), *expected, std::move(callback), /*scrolls=*/0));
@@ -863,6 +883,21 @@ void ToolExecutor::OnElementReady(std::string tool,
     std::move(callback).Run(Failed("the target disappeared while the model was thinking; choose from the next observation"));
     return;
   }
+  // Something popped up over it since the model chose it -- a calendar that
+  // re-opened, a menu, a dialog. Clicking its old spot would hit whatever is
+  // on top. MEASURED (S6 r_train, 2026-12-14): IRCTC's date picker re-opened
+  // over "Search Trains" and the click picked the 30th of the month instead.
+  // Only NEWLY covered: elements a sticky header always overlaps keep working.
+  if (tool == "page.click" && match->obscured &&
+      (!expected.obscured || match->under_popup)) {
+    std::move(callback).Run(Failed(
+        "\"" + match->name +
+        "\" is covered by something that just opened over it (a calendar, "
+        "menu or pop-up). Close that first -- press Escape or pick from it -- "
+        "then try again."));
+    return;
+  }
+
   // Off screen: bring it into view, as a person scrolls to a field before
   // filling it, instead of refusing and spending a model call on "scroll first".
   // MEASURED (S6 demoqa, PAN 49A): long forms cost one wasted call per field
@@ -979,6 +1014,69 @@ void ToolExecutor::DispatchElement(const std::string& tool,
   }
 
   std::move(callback).Run(std::move(result));
+}
+
+// "Submit", "Register", "Save and continue": a button that sends a form.
+bool ToolExecutor::LooksLikeSubmit(const std::string& name) {
+  const std::string lowered = base::ToLowerASCII(name);
+  for (std::string_view word :
+       {"submit", "register", "sign up", "save", "proceed", "continue",
+        "confirm", "send", "apply now", "finish"}) {
+    if (lowered.find(word) != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Empty text boxes and unchosen lists whose label shares a word with the task.
+std::vector<std::string> ToolExecutor::EmptyFieldsTheTaskNames() const {
+  std::vector<std::string> out;
+  const std::string task = base::ToLowerASCII(task_);
+  for (const ObservedNode& node : observation_.elements) {
+    const bool field = IsTextEntryRole(node.role) || node.role == "listbox";
+    if (!field || node.role == "searchbox" || node.role == "password") {
+      continue;
+    }
+    const std::string value = base::ToLowerASCII(
+        base::TrimWhitespaceASCII(node.value, base::TRIM_ALL));
+    const bool empty = value.empty() || value.starts_with("select") ||
+                       value.starts_with("choose") || value.starts_with("--");
+    if (!empty) {
+      continue;
+    }
+    // A custom drop-down shows the CHOSEN value as its name and keeps an empty
+    // input (demoqa: a field named "Delhi" after choosing Delhi). A name that
+    // is one of the task's values, and not a label word, is already filled.
+    static constexpr std::string_view kLabelWords[] = {
+        "name", "city", "state", "email", "mobile", "phone", "address",
+        "gender", "date", "birth", "subject", "subjects", "hobby", "hobbies",
+        "pin", "country", "district", "title"};
+    const std::string lowered_name = base::ToLowerASCII(
+        base::TrimWhitespaceASCII(node.name, base::TRIM_ALL));
+    bool is_label_word = false;
+    for (std::string_view label : kLabelWords) {
+      is_label_word = is_label_word || lowered_name == label;
+    }
+    if (!is_label_word && lowered_name.size() >= 3 &&
+        task.find(lowered_name) != std::string::npos) {
+      continue;
+    }
+    for (const std::string& word : base::SplitString(
+             base::ToLowerASCII(node.name), " /:*()-,.", base::TRIM_WHITESPACE,
+             base::SPLIT_WANT_NONEMPTY)) {
+      if (word.size() >= 4 && word != "select" && word != "enter" &&
+          word != "your" && word != "choose" && word != "name" &&
+          task.find(word) != std::string::npos) {
+        out.push_back(node.name);
+        break;
+      }
+    }
+    if (out.size() >= 5) {
+      break;
+    }
+  }
+  return out;
 }
 
 void ToolExecutor::OnSelectOpened(std::string value,

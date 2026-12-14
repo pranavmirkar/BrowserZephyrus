@@ -415,6 +415,49 @@ TEST_F(ToolExecutorTest, FindingFiltersTheElements) {
       << result.value_json;
 }
 
+// demoqa (S6, 2026-12-14): Submit pressed with State and City empty though the
+// task named both. Warned once; a second press goes through.
+TEST_F(ToolExecutorTest, ASubmitWithFieldsTheTaskNamedStillEmptyIsHeldOnce) {
+  surface_.page_elements = {Node("e1", "combobox", "Select State", 21),
+                            Node("e2", "textbox", "Current Address", 22),
+                            Node("e3", "button", "Submit", 23)};
+  surface_.page_elements[1].value = "12 MG Road";
+  ObserveFirst();
+  const std::string task =
+      "Fill this registration form: address 12 MG Road, state NCR. Then submit it.";
+  ToolExecutor::Result held = Run("page.click", R"({"element_id":"e3"})", task);
+  EXPECT_EQ(held.status, Status::kFailed);
+  EXPECT_NE(held.message.find("Select State"), std::string::npos) << held.message;
+  EXPECT_EQ(held.message.find("Current Address"), std::string::npos)
+      << "a filled field is not empty: " << held.message;
+  EXPECT_EQ(surface_.clicked, ui::kInvalidAXNodeID);
+  ToolExecutor::Result again = Run("page.click", R"({"element_id":"e3"})", task);
+  EXPECT_EQ(again.status, Status::kOk) << again.message;
+  EXPECT_EQ(surface_.clicked, 23);
+}
+
+// A react-select shows the chosen value as its name: "Delhi" is filled.
+TEST_F(ToolExecutorTest, ACustomDropDownShowingItsChoiceIsNotEmpty) {
+  surface_.page_elements = {Node("e1", "combobox", "Delhi", 21),
+                            Node("e2", "button", "Submit", 22)};
+  ObserveFirst();
+  ToolExecutor::Result result = Run(
+      "page.click", R"({"element_id":"e2"})",
+      "Fill this form: state NCR, city Delhi. Then submit it.");
+  EXPECT_EQ(result.status, Status::kOk) << result.message;
+}
+
+// IRCTC: a calendar re-opened over "Search Trains" after the model chose it.
+TEST_F(ToolExecutorTest, AClickOnSomethingThatJustGotCoveredIsRefused) {
+  surface_.page_elements = {Node("e1", "button", "Search Trains", 31)};
+  ObserveFirst();
+  surface_.page_elements[0].obscured = true;
+  ToolExecutor::Result result = Run("page.click", R"({"element_id":"e1"})");
+  EXPECT_EQ(result.status, Status::kFailed);
+  EXPECT_NE(result.message.find("covered"), std::string::npos) << result.message;
+  EXPECT_EQ(surface_.clicked, ui::kInvalidAXNodeID);
+}
+
 TEST_F(ToolExecutorTest, ClicksAnElementItWasShown) {
   ObserveFirst();
   ToolExecutor::Result result = Run("page.click", R"({"element_id":"e1"})");

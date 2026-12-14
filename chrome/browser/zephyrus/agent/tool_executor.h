@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ZEPHYRUS_AGENT_TOOL_EXECUTOR_H_
 #define CHROME_BROWSER_ZEPHYRUS_AGENT_TOOL_EXECUTOR_H_
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -199,6 +200,11 @@ class ToolExecutor {
                Observation fresh);
 
   void VerifyEntered(std::string text, ExecuteCallback callback);
+  static bool LooksLikeSubmit(const std::string& name);
+  std::vector<std::string> EmptyFieldsTheTaskNames() const;
+  // Submit buttons already warned about once this task.
+  std::set<std::string> warned_submits_;
+
   // After page.select: choose the option a custom drop-down left open.
   void OnSelectOpened(std::string value,
                       std::string list_name,

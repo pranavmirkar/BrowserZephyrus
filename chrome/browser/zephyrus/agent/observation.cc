@@ -731,6 +731,13 @@ void Collect(const ui::AXTree& tree,
         if (role == "link") {
           observed.href =
               node.GetStringAttribute(ax::mojom::StringAttribute::kUrl);
+          // A YouTube Short and a video carry the same kind of title, and a
+          // results page puts the Shorts first. MEASURED (S6 r_yt_song,
+          // 2026-12-14): both Haiku and Sonnet played fan re-uploads posted
+          // as Shorts when asked for a channel's song. Say which is which.
+          if (observed.href.find("youtube.com/shorts/") != std::string::npos) {
+            observed.name += " [Short]";
+          }
         }
         switch (node.data().GetCheckedState()) {
           case ax::mojom::CheckedState::kTrue:
@@ -830,21 +837,50 @@ bool IsSelfOrAncestorOf(const ui::AXNode* maybe_ancestor,
 // It is an approximation, and worth naming as one: an element lifted by
 // z-index from earlier in the document will be missed. The case that matters
 // is caught, which is a cookie banner or dialog swallowing a click.
-bool IsCoveredAt(const std::vector<PlacedNode>& placed,
-                 const ui::AXNode* element,
-                 const gfx::Point& point) {
+const ui::AXNode* TopmostAt(const std::vector<PlacedNode>& placed,
+                            const gfx::Point& point) {
   const ui::AXNode* topmost = nullptr;
   for (const PlacedNode& candidate : placed) {
     if (candidate.bounds.Contains(point)) {
       topmost = candidate.node;
     }
   }
+  return topmost;
+}
+
+bool IsCoveredAt(const std::vector<PlacedNode>& placed,
+                 const ui::AXNode* element,
+                 const gfx::Point& point) {
+  const ui::AXNode* topmost = TopmostAt(placed, point);
   if (!topmost) {
     return false;
   }
   // Its own children are not "on top of" it in any sense that matters -- the
   // text inside a button is part of the button.
   return !IsSelfOrAncestorOf(element, topmost);
+}
+
+// Whether what lies on top is a pop-up: a calendar, a menu, a list of
+// suggestions, a dialog. Those are transient and sit over the page, so a click
+// aimed through them lands on them (IRCTC's date picker took a click meant for
+// "Search Trains" and chose the 30th). A sticky header is none of these.
+bool IsPopupNode(const ui::AXNode* node) {
+  for (int depth = 0; node && depth < 8; ++depth, node = node->parent()) {
+    switch (node->GetRole()) {
+      case ax::mojom::Role::kDialog:
+      case ax::mojom::Role::kAlertDialog:
+      case ax::mojom::Role::kListBox:
+      case ax::mojom::Role::kMenu:
+      case ax::mojom::Role::kMenuListPopup:
+      case ax::mojom::Role::kGrid:
+      case ax::mojom::Role::kTable:
+      case ax::mojom::Role::kTooltip:
+        return true;
+      default:
+        break;
+    }
+  }
+  return false;
 }
 
 // Labels sets of elements that are repetitions of the same thing.
@@ -1272,6 +1308,11 @@ Observation BuildObservation(const ui::AXTreeUpdate& update,
     element.obscured =
         IsCoveredAt(placed, tree.GetFromId(element.ax_id),
                     element.bounds.CenterPoint());
+    if (element.obscured) {
+      element.under_popup =
+          IsPopupNode(TopmostAt(placed, element.bounds.CenterPoint())) &&
+          !IsPopupNode(tree.GetFromId(element.ax_id));
+    }
   }
   FindGroups(observation.elements);
 

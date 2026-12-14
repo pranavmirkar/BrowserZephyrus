@@ -163,6 +163,20 @@ TEST(ObservationTest, AClickableBoxIsOfferedAsAButton) {
   EXPECT_EQ(observation.elements[1].role, "link");
 }
 
+// YouTube results put Shorts first, titled like videos (S6 r_yt_song).
+TEST(ObservationTest, AYouTubeShortSaysSo) {
+  ui::AXNodeData short_link = MakeNode(2, ax::mojom::Role::kLink, "Kesariya");
+  short_link.AddStringAttribute(ax::mojom::StringAttribute::kUrl,
+                                "https://www.youtube.com/shorts/Rx22CNxbY3k");
+  ui::AXNodeData video = MakeNode(3, ax::mojom::Role::kLink, "Kesariya");
+  video.AddStringAttribute(ax::mojom::StringAttribute::kUrl,
+                           "https://www.youtube.com/watch?v=BddP6PYo2gs");
+  Observation observation = Build({short_link, video});
+  ASSERT_EQ(observation.elements.size(), 2u);
+  EXPECT_EQ(observation.elements[0].name, "Kesariya [Short]");
+  EXPECT_EQ(observation.elements[1].name, "Kesariya");
+}
+
 TEST(ObservationTest, LeavesOutRolesThatAreNotControls) {
   // A page is mostly structure. Offering it would bury the handful of controls
   // that matter under a page's worth of divs.
