@@ -83,6 +83,24 @@ fn assert_allowed(request: &ffi::PolicyRequest) -> ffi::PolicyDecision {
     decision
 }
 
+/// Not done without the user: asked about, or refused outright. An information
+/// task is refused a commit instead of stopped to ask (2026-12-14); either way
+/// the click does not happen on the model's say-so.
+#[track_caller]
+fn assert_blocked(request: &ffi::PolicyRequest) -> ffi::PolicyDecision {
+    let decision = decide(request);
+    assert!(
+        decision.disposition == ffi::Disposition::Ask
+            || decision.disposition == ffi::Disposition::Deny,
+        "expected Ask or Deny for {}, got {:?} reason={}",
+        request.tool,
+        decision.disposition,
+        decision.reason
+    );
+    assert!(!decision.reason.is_empty());
+    decision
+}
+
 #[track_caller]
 fn assert_asks(request: &ffi::PolicyRequest) -> ffi::PolicyDecision {
     let decision = decide(request);
@@ -409,7 +427,7 @@ fn an_outward_action_nobody_asked_for_still_asks() {
         let mut request = request("page.click", r#"{"element_id":"x"}"#);
         request.task = task.to_string();
         request.elements = vec![element("x", "button", label)];
-        assert_asks(&request);
+        assert_blocked(&request);
     }
 }
 
@@ -421,7 +439,7 @@ fn every_payment_word_still_asks() {
     ] {
         let mut request = request("page.click", r#"{"element_id":"x"}"#);
         request.elements = vec![element("x", "button", label)];
-        assert_asks(&request);
+        assert_blocked(&request);
     }
 }
 
@@ -1309,7 +1327,7 @@ fn applying_for_something_still_asks() {
         url: "https://jobs.example/role/12".to_string(),
         elements: vec![element("go", "button", "Apply for this job")],
     };
-    assert_asks(&request);
+    assert_blocked(&request);
 }
 
 #[test]
@@ -1937,7 +1955,7 @@ fn a_subscribe_the_task_never_asked_for_still_asks() {
         vec![element("e1", "button", "Subscribe")],
         "e1",
     );
-    let decision = assert_asks(&request);
+    let decision = assert_blocked(&request);
     assert!(!decision.reason.contains("costs money"), "{}", decision.reason);
 }
 
@@ -2293,5 +2311,29 @@ fn a_question_about_where_to_do_something_is_not_a_commit() {
         "https://mail.example.com/contacts",
         vec![element("a", "button", "Alex Chen"), element("b", "button", "Alex Morgan")],
         "a",
+    ));
+}
+
+#[test]
+fn an_information_task_is_refused_a_commit_rather_than_stopped_to_ask() {
+    let request = click_on(
+        "Use the Passport Seva fee calculator: what is the fee for a fresh passport, 36 pages, normal scheme, for an adult?",
+        "https://www.passportindia.gov.in/",
+        vec![element("e3", "button", "Apply For Passport")],
+        "e3",
+    );
+    let decision = decide(&request);
+    assert!(
+        decision.disposition == ffi::Disposition::Deny,
+        "expected Deny, got {:?}: {}",
+        decision.disposition,
+        decision.reason
+    );
+    // A task that asks to apply may click it.
+    assert_allowed(&click_on(
+        "Apply for a fresh passport",
+        "https://www.passportindia.gov.in/",
+        vec![element("e3", "button", "Apply For Passport")],
+        "e3",
     ));
 }

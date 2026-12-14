@@ -820,7 +820,7 @@ void BrowserToolSurface::OnSnapshot(ObserveCallback callback,
     }
   }
   if (!find_query_.empty()) {
-    const auto matches = observation.Matching(find_query_);
+    const auto matches = observation.MatchingExactly(find_query_);
     if (matches.empty()) {
       // Nothing matched, so show the page rather than nothing at all.
       //

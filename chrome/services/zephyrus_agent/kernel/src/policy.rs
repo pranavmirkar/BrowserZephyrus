@@ -394,6 +394,27 @@ fn escalate(floor: Risk, request: &Request) -> (Risk, String) {
                     } else {
                         format!("the {} \"{}\"", role, element.name.trim())
                     };
+                    // A task that only asks for information has no business
+                    // committing anything, so this is refused rather than put
+                    // to the user -- the model learns why and looks for
+                    // another way, instead of the whole task stopping on a
+                    // question nobody needs to answer. MEASURED (S6
+                    // r_passport_fee, 2026-12-14): asked for a FEE, the model
+                    // clicked "Apply For Passport", the task stopped to ask,
+                    // twice. Refusing is stricter than asking, never looser.
+                    if !spends_money
+                        && task_asks_for_information(request.task)
+                        && !task_commits(request.task)
+                    {
+                        return (
+                            floor.max(Risk::R3),
+                            format!(
+                                "{described} would {verb} something, and this task only \
+                                 asks for information. Find it another way: a menu, \
+                                 a link or the site's search."
+                            ),
+                        );
+                    }
                     let why = if spends_money {
                         format!(
                             "{described} looks like it would {verb} -- the agent \

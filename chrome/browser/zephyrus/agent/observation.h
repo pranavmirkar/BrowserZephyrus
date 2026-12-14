@@ -318,8 +318,13 @@ struct Observation {
   // confidently wrong on the cases that matter.
   void DescribeChangeFrom(const Observation& previous);
 
-  // The elements whose name or role contains `query`, case-insensitively.
+  // The elements whose name or role contains `query`, case-insensitively;
+  // failing that, the ones that share the most of its words (page.find).
   std::vector<const ObservedNode*> Matching(std::string_view query) const;
+  // Only the whole-query matches. What the NEXT look is narrowed to after a
+  // find: narrowing to loose word matches hid the actual search results behind
+  // a dozen partial hits (S6 r_yt_song in Release, 2026-12-14).
+  std::vector<const ObservedNode*> MatchingExactly(std::string_view query) const;
 };
 
 // Reads a snapshot into an Observation.

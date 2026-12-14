@@ -988,7 +988,7 @@ void Observation::DescribeChangeFrom(const Observation& previous) {
   changed = base::JoinString(notes, "; ");
 }
 
-std::vector<const ObservedNode*> Observation::Matching(
+std::vector<const ObservedNode*> Observation::MatchingExactly(
     std::string_view query) const {
   std::vector<const ObservedNode*> matches;
   const std::string needle = base::ToLowerASCII(query);
@@ -999,9 +999,16 @@ std::vector<const ObservedNode*> Observation::Matching(
       matches.push_back(&node);
     }
   }
+  return matches;
+}
+
+std::vector<const ObservedNode*> Observation::Matching(
+    std::string_view query) const {
+  std::vector<const ObservedNode*> matches = MatchingExactly(query);
   if (!matches.empty()) {
     return matches;
   }
+  const std::string needle = base::ToLowerASCII(query);
 
   // Nothing holds the query whole: score by its words. Models describe what
   // they want ("Title dropdown (Shri, Smt, Kum) in applicant information"),
