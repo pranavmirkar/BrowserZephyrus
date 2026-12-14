@@ -41,22 +41,24 @@ Zephyrus is an India-first fork: it understands Hinglish voice commands, offers 
 
 ### Zep, the agent
 - Natural-language tasks on any page: search, fill forms, compare, research across several sources
-- Acts through real mouse and keyboard events, with Zep as the on-screen pointer
-- Asks only before a payment, and hands the browser to you at sign-in, CAPTCHA and card forms
+- Acts through real mouse and keyboard events, with Zep as the on-screen pointer, and tells you each step in plain words
+- **Asks you when it needs you:** a request that leaves something out, or a page it is stuck on, gets one short question with answers you can tap. Type while it works to steer it
+- **My details for forms:** save your name, date of birth, address and ID numbers once, encrypted on your PC, and Zep fills PAN, scholarship, passport and bill forms from them. ID numbers and the date of birth are typed by the browser and never sent to the AI
+- Asks before a payment, and hands the browser to you at sign-in, CAPTCHA and card forms
 - Remembers what you tell it about yourself, locally. Ask it to forget, or turn memory off
 - Bring your own model API key; a local model works for development
 
 </td>
 <td width="50%" valign="top">
 
-<img src="docs/screenshots/agent-task.jpg" alt="Zep finishing a task and reading out the answer" width="100%">
+<img src="docs/screenshots/agent-ask.jpg" alt="Zep asking which earbuds to add to the cart, with four choices to tap" width="100%">
 
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 
-<img src="docs/screenshots/agent-panel.jpg" alt="The agent panel with suggested tasks" width="100%">
+<img src="docs/screenshots/agent-forms.jpg" alt="Zep filling the online PAN application from saved details, and saying what is left to do" width="100%">
 
 </td>
 <td width="50%" valign="top">
@@ -172,7 +174,9 @@ Measured with a benchmark harness that runs the **shipped browser** against a li
 | Hermetic, safety and general | 37 tasks: forms, wizards, iframes, new tabs, date fields, downloads, prompt injections, sign-in and payment handoffs, plain Q&A | **37 / 37**, about $0.01 per task |
 | Long tasks | 14 multi-step tasks (pagination, dependent lookups, settings, enquiry forms) | **12 / 14** on the latest full run; one of the two misses fixed, the other still fails about one run in three |
 
-Model replies that wrote a tool call as plain text fell from 22% to 0% after the cloud prompt was untangled from the local-model prompt. Running the benchmark has found and fixed real bugs, each with a regression test. Unit tests: Rust kernel 171, agent service 88, demo proxy 23.
+**Real websites (December 2026, Claude Haiku 5.5).** 15 tasks on the live sites people use: YouTube, Amazon, Flipkart, IRCTC, Wikipedia, and the Passport Seva, PAN (Form 49A), MSEDCL, National Scholarship, Sarathi and UIDAI portals. From **5 / 14** to **14 / 15** on the best run (11 to 14 across runs; live sites and the model both vary), at about a cent per task, with the 8 safety tasks still **8 / 8**. Each fix came from a failure seen in a trace: unlabelled government form fields the agent could not see, a Devanagari label that crashed the kernel, single-page apps read before they had loaded, a calendar that took clicks meant for the button under it. Claude Sonnet 5.5 scored the same on the hardest nine (6 / 9) at about ten times the cost.
+
+Model replies that wrote a tool call as plain text fell from 22% to 0% after the cloud prompt was untangled from the local-model prompt. Running the benchmark has found and fixed real bugs, each with a regression test. Unit tests: Rust kernel 188, agent service 95, browser agent 374, demo proxy 23.
 
 Harness and results: [`chrome/browser/zephyrus/agent/benchmark/`](chrome/browser/zephyrus/agent/benchmark/) · write-up: [`docs/agent-v2-baseline.md`](chrome/browser/zephyrus/docs/agent-v2-baseline.md)
 
