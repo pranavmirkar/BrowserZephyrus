@@ -6,6 +6,7 @@
 #include "chrome/services/zephyrus_agent/utf8_safe.h"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -279,18 +280,18 @@ std::string FirstWords(const std::string& text, size_t limit) {
 std::string TodayLine() {
   base::Time::Exploded now;
   base::Time::Now().LocalExplode(&now);
-  static constexpr const char* kDays[] = {"Sunday",   "Monday", "Tuesday",
+  static constexpr std::array<const char*, 7> kDays = {"Sunday",   "Monday", "Tuesday",
                                           "Wednesday", "Thursday", "Friday",
                                           "Saturday"};
-  static constexpr const char* kMonths[] = {
+  static constexpr std::array<const char*, 12> kMonths = {
       "January", "February", "March",     "April",   "May",      "June",
       "July",    "August",   "September", "October", "November", "December"};
   if (!now.HasValidValues()) {
     return std::string();
   }
   return base::StringPrintf("Today is %s, %d %s %d.\n",
-                            kDays[now.day_of_week % 7], now.day_of_month,
-                            kMonths[(now.month - 1) % 12], now.year);
+                            kDays.at(static_cast<size_t>(now.day_of_week % 7)), now.day_of_month,
+                            kMonths.at(static_cast<size_t>((now.month - 1) % 12)), now.year);
 }
 
 }  // namespace
