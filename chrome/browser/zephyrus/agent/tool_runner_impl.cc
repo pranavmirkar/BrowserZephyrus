@@ -5,6 +5,7 @@
 #include "chrome/browser/zephyrus/agent/tool_runner_impl.h"
 
 #include "chrome/browser/zephyrus/agent/my_details.h"
+#include "base/json/json_writer.h"
 
 #include <utility>
 
@@ -91,6 +92,15 @@ ToolRunnerImpl::BindNewPipeAndPassRemote() {
   return receiver_.BindNewPipeAndPassRemote();
 }
 
+void ToolRunnerImpl::AddUserNote(const std::string& text) {
+  if (text.empty()) {
+    return;
+  }
+  pending_user_notes_.push_back(text);
+  base::StrAppend(&task_,
+                  {"\n(The user added while you were working: \"", text, "\")"});
+}
+
 void ToolRunnerImpl::Observe(int32_t level, ObserveCallback callback) {
   if (observer_) {
     observer_->OnAgentLooked();
@@ -116,6 +126,22 @@ void ToolRunnerImpl::Observe(int32_t level, ObserveCallback callback) {
             if (self) {
               json = RedactDetails(std::move(json),
                                    self->executor_->my_details());
+              // The user's mid-task words ride along, added AFTER redaction:
+              // they are the user's own, not page data.
+              if (!self->pending_user_notes_.empty()) {
+                std::optional<base::DictValue> dict =
+                    base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+                if (!dict) {
+                  dict.emplace();
+                }
+                base::ListValue says;
+                for (std::string& note : self->pending_user_notes_) {
+                  says.Append(std::move(note));
+                }
+                self->pending_user_notes_.clear();
+                dict->Set("user_says", std::move(says));
+                json = base::WriteJson(*dict).value_or(json);
+              }
             }
             std::move(done).Run(std::move(json));
           },

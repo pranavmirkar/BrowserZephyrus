@@ -152,6 +152,9 @@ class ZephyrusAgentTaskController : public mojom::AgentModel,
   // it, resumes included.
   void SetMemory(mojom::TaskMemoryPtr memory) { memory_ = std::move(memory); }
 
+  // What the user typed while the task runs; Zep reads it on its next step.
+  void AddUserNote(const std::string& text);
+
   void SetAutoAnswerForTesting(bool answer) { auto_answer_ = answer; }
   bool HasPendingApprovalForTesting() const { return !pending_.is_null(); }
 

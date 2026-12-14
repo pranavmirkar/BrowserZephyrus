@@ -684,6 +684,20 @@ void ToolExecutor::Perform(const std::string& tool,
     }
     base::DictValue value;
     value.Set(field, *text);
+    // Tap-to-answer choices for a question, kept short and few.
+    if (const base::ListValue* options = arguments.FindList("options");
+        options && tool == "task.ask") {
+      base::ListValue kept;
+      for (const base::Value& option : *options) {
+        if (option.is_string() && !option.GetString().empty() &&
+            option.GetString().size() <= 60 && kept.size() < 4) {
+          kept.Append(option.GetString());
+        }
+      }
+      if (!kept.empty()) {
+        value.Set("options", std::move(kept));
+      }
+    }
     std::string json;
     base::JSONWriter::Write(value, &json);
     std::move(callback).Run(Ok(std::move(json)));

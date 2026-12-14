@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ZEPHYRUS_AGENT_TOOL_RUNNER_IMPL_H_
 
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -57,6 +58,10 @@ class ToolRunnerImpl : public mojom::ToolRunner {
   // Not owned; must outlive this.
   void SetObserver(Observer* observer) { observer_ = observer; }
 
+  // Something the user typed while the agent works. It reaches the loop with
+  // the next Observation ("user_says") and joins the task the policy judges.
+  void AddUserNote(const std::string& text);
+
   mojo::PendingRemote<mojom::ToolRunner> BindNewPipeAndPassRemote();
 
   // mojom::ToolRunner:
@@ -75,7 +80,10 @@ class ToolRunnerImpl : public mojom::ToolRunner {
 
   raw_ptr<ToolExecutor> executor_;
   raw_ptr<Observer> observer_ = nullptr;
-  const std::string task_;
+  // Grows with what the user adds mid-task, so policy judges their words too.
+  std::string task_;
+  // Typed while the task runs, delivered with the next look.
+  std::vector<std::string> pending_user_notes_;
   mojo::Receiver<mojom::ToolRunner> receiver_{this};
   base::WeakPtrFactory<ToolRunnerImpl> weak_factory_{this};
 };

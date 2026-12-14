@@ -133,6 +133,7 @@ class TaskLoop {
               mojom::PendingApprovalPtr pending = nullptr);
 
   std::string SystemPrompt() const;
+  bool AskForHelpInsteadOfStopping(const std::string& why);
   // `transcript`: the conversation carries the memory, what was read and what
   // was done, so only the current look at the page and the task are said.
   std::string UserPrompt(bool transcript = false) const;
@@ -165,7 +166,8 @@ class TaskLoop {
   void OnDisconnected();
 
   const raw_ref<const Kernel> kernel_;
-  const std::string task_;
+  // Grows when the user adds something mid-task (see OnObserved).
+  std::string task_;
   const uint32_t max_steps_;
 
   // The last call actually executed, and the page as it looked when it was.
@@ -195,6 +197,10 @@ class TaskLoop {
   std::set<std::string> retried_;
   // An empty task.complete is sent back once, to ask for the answer.
   bool asked_for_answer_ = false;
+  // Set once the model has been told to ask the user for help (stuck).
+  bool asked_for_help_ = false;
+  // Set once a "which one?" refusal was turned into a question for the user.
+  bool redirected_choice_ = false;
 
   std::string page_key_;
   std::string page_at_last_call_;

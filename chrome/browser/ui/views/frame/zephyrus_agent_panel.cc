@@ -971,6 +971,14 @@ void ZephyrusAgentPanel::Submit() {
     return;
   }
   if (task_running_) {
+    // Said while Zep works: it is passed on, not dropped, and Zep reads it on
+    // its next step -- "use the 7:30 one", "not that, the blue one".
+    if (controller_) {
+      input_->SetText(std::u16string());
+      AddLine(task, LineKind::kTask);
+      AddLine("Got it, I'll use that.", LineKind::kStep);
+      controller_->AddUserNote(task);
+    }
     return;
   }
   input_->SetText(std::u16string());
@@ -1067,6 +1075,12 @@ void ZephyrusAgentPanel::StartTask(const std::string& task) {
   // to the controller now that there is one.
   controller_->SetMemory(std::move(memory));
 
+  if (views::View* old = reply_row_.view()) {
+    std::erase_if(chips_, [old](const raw_ptr<views::LabelButton>& chip) {
+      return old->Contains(chip.get());
+    });
+    log_->RemoveChildViewT(old);
+  }
   SetTaskRunning(true);
   ShowMascot(MascotMood::kThinking);
   SayStatus("On it...");
@@ -1171,7 +1185,22 @@ void ZephyrusAgentPanel::OnTaskFinished(mojom::TaskOutcomePtr outcome) {
     case mojom::TaskStatus::kCompleted:
     case mojom::TaskStatus::kAskedTheUser:
       AddLine(PlainAnswer(outcome->message), LineKind::kAnswer);
-      AddLine(spent, LineKind::kStep);
+      if (outcome->status == mojom::TaskStatus::kAskedTheUser) {
+        std::vector<std::string> options;
+        if (std::optional<base::DictValue> asked = base::JSONReader::ReadDict(
+                outcome->message, base::JSON_PARSE_RFC)) {
+          if (const base::ListValue* list = asked->FindList("options")) {
+            for (const base::Value& option : *list) {
+              if (option.is_string()) {
+                options.push_back(option.GetString());
+              }
+            }
+          }
+        }
+        ShowReplies(options);
+      } else {
+        AddLine(spent, LineKind::kStep);
+      }
       // The bubble is a glance: the first sentence or two. The panel has all.
       SayAnswer(zephyrus::agent::BubbleText(PlainAnswer(outcome->message)));
       break;
@@ -1254,6 +1283,9 @@ void ZephyrusAgentPanel::NewChat() {
   ZephyrusWorkspaceManager* workspaces =
       browser_view_ ? browser_view_->zephyrus_workspace_manager() : nullptr;
   chats_[workspaces ? workspaces->current_workspace_id() : 0].Clear();
+  std::erase_if(chips_, [this](const raw_ptr<views::LabelButton>& chip) {
+    return log_->Contains(chip.get());
+  });
   log_->RemoveAllChildViews();
   log_scroll_->SetVisible(false);
   empty_state_->SetVisible(true);
@@ -1365,6 +1397,50 @@ void ZephyrusAgentPanel::ShowMascot(MascotMood mood,
   }
 }
 
+void ZephyrusAgentPanel::ShowReplies(const std::vector<std::string>& options) {
+  if (options.empty()) {
+    input_->RequestFocus();  // A question with no choices: type the answer.
+    return;
+  }
+  auto row = std::make_unique<views::BoxLayoutView>();
+  row->SetOrientation(views::BoxLayout::Orientation::kVertical);
+  row->SetBetweenChildSpacing(6);
+  row->SetCrossAxisAlignment(views::BoxLayout::CrossAxisAlignment::kStart);
+  row->SetInsideBorderInsets(gfx::Insets::TLBR(2, 0, 8, 0));
+  for (const std::string& option : options) {
+    // Posted, never run inside the click: answering starts a task, and that
+    // takes this row away (see AnswerWith) -- removing the button being
+    // clicked from its own callback is a use-after-free.
+    views::LabelButton* button = row->AddChildView(MakeM3Button(
+        base::BindRepeating(
+            [](base::WeakPtr<ZephyrusAgentPanel> panel, std::string reply) {
+              base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                  FROM_HERE, base::BindOnce(&ZephyrusAgentPanel::AnswerWith,
+                                            panel, std::move(reply)));
+            },
+            weak_factory_.GetWeakPtr(), option),
+        base::UTF8ToUTF16(option), 16));
+    chips_.push_back(button);
+  }
+  if (views::View* old = reply_row_.view()) {
+    std::erase_if(chips_, [old](const raw_ptr<views::LabelButton>& chip) {
+      return old->Contains(chip.get());
+    });
+    log_->RemoveChildViewT(old);
+  }
+  reply_row_.SetView(log_->AddChildView(std::move(row)));
+  ApplyRoles();
+  InvalidateLayout();
+  ScrollLogToLatest();
+}
+
+void ZephyrusAgentPanel::AnswerWith(std::string reply) {
+  if (task_running_) {
+    return;
+  }
+  StartTask(reply);
+}
+
 void ZephyrusAgentPanel::AddLine(const std::string& text, LineKind kind) {
   // Asked BEFORE the line goes in, while the log's height is still the height
   // the user was looking at.
@@ -1383,7 +1459,13 @@ void ZephyrusAgentPanel::AddLine(const std::string& text, LineKind kind) {
   InvalidateLayout();
 
   while (log_->children().size() > kMaxLines) {
-    log_->RemoveChildViewT(log_->children().front());
+    views::View* oldest = log_->children().front();
+    // A reply row's buttons are also in chips_; drop them first, or chips_
+    // keeps pointers to deleted buttons.
+    std::erase_if(chips_, [oldest](const raw_ptr<views::LabelButton>& chip) {
+      return oldest->Contains(chip.get());
+    });
+    log_->RemoveChildViewT(oldest);
   }
 
   // Follow the newest line only if the user was already at the end -- and

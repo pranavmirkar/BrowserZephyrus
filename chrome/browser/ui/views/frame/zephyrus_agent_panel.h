@@ -23,6 +23,7 @@
 #include "chrome/browser/zephyrus/agent/agent_memory.h"
 #include "chrome/browser/zephyrus/agent/mascot_rig.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/events/event_handler.h"
@@ -195,6 +196,10 @@ class ZephyrusAgentPanel : public views::View,
   void OnTaskFinished(mojom::TaskOutcomePtr outcome);
 
   void AddLine(const std::string& text, LineKind kind);
+  // Tap-to-answer buttons under a question Zep asked; tapping one answers it.
+  void ShowReplies(const std::vector<std::string>& options);
+  void AnswerWith(std::string reply);
+  views::ViewTracker reply_row_;
 
   // Flips everything that depends on whether a task is running: the progress
   // indicator, the send/stop button, and the input.

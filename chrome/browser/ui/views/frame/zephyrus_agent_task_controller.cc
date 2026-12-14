@@ -279,6 +279,16 @@ void ZephyrusAgentTaskController::OnEncryptorForTask(
   Begin();
 }
 
+void ZephyrusAgentTaskController::AddUserNote(const std::string& text) {
+  // Kept on the controller too, so a resumed run (after an approval) still has
+  // it in its task.
+  base::StrAppend(&task_,
+                  {"\n(The user added while you were working: \"", text, "\")"});
+  if (runner_) {
+    runner_->AddUserNote(text);
+  }
+}
+
 void ZephyrusAgentTaskController::Cancel() {
   if (!done_) {
     return;

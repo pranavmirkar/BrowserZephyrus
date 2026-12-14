@@ -513,7 +513,7 @@
     },
     {
       "name": "task.ask",
-      "description": "Stop and ask the user one short question. Use it when the task leaves out a choice only the user can make (which one, what time, how many), points at something you cannot identify, or when no safe action exists. Not for permission to do what they already asked.",
+      "description": "Stop and ask the user one short question, the way a helpful person would. Use it when the task leaves out a choice only the user can make (which one, what date, how many), when you cannot find what they meant, or when you are stuck. Say what you see in plain words, ask ONE thing, and give two to four likely answers in options so they can reply with one tap. Not for permission to do what they already asked.",
       "risk": "R0",
       "parameters": {
         "type": "object",
@@ -522,6 +522,16 @@
             "type": "string",
             "minLength": 1,
             "description": "One short question the user can answer in a few words."
+          },
+          "options": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "description": "Two to four short likely answers the user can tap, e.g. [\"Tomorrow\", \"This Saturday\"]. Leave out if there are none."
           }
         },
         "required": [

@@ -303,7 +303,14 @@ TEST_F(TaskLoopTest, RecoveryDoesNotRecommendTheSameFailedClick) {
       R"({"id":"e1","role":"link","name":"Failed target"},)"
       R"({"id":"e2","role":"link","name":"Alternative"}]})";
   Run({R"({"name":"page.click","arguments":{"element_id":"e1"}})"});
-  const auto& prompt = model_->user_prompts.back();
+  // The refusal that names a way forward; later prompts may instead tell the
+  // stuck model to ask the user (AStuckAgentAsksTheUserBeforeGivingUp).
+  std::string prompt;
+  for (const std::string& each : model_->user_prompts) {
+    if (each.find("The page has ") != std::string::npos) {
+      prompt = each;
+    }
+  }
   EXPECT_EQ(prompt.find("The page has e1"), std::string::npos);
   EXPECT_NE(prompt.find("The page has e2"), std::string::npos);
   EXPECT_NE(prompt.find("Arguments: {\"element_id\":\"e1\"}"), std::string::npos);
@@ -404,8 +411,52 @@ TEST_F(TaskLoopTest, AStuckRunStopsInsteadOfSpendingTheWholeBudget) {
   EXPECT_LT(outcome->steps, 8u)
       << "it spent " << outcome->steps << " steps on a call that was refused "
          "every time";
-  EXPECT_NE(outcome->message.find("kept proposing"), std::string::npos)
+  // Either honest stop: after being told to ask for help and not doing so,
+  // the frozen-page check may be the one that ends it.
+  EXPECT_TRUE(outcome->message.find("kept proposing") != std::string::npos ||
+              outcome->message.find("changed nothing") != std::string::npos)
       << outcome->message;
+}
+
+// Stuck: before giving up, Zep is told to ask the user ONE question -- and if
+// it asks, the task ends as a question for the user, not a failure.
+TEST_F(TaskLoopTest, AStuckAgentAsksTheUserBeforeGivingUp) {
+  runner_.observation_json =
+      R"({"url":"https://a.example/","title":"A","elements":[)"
+      R"({"id":"e1","role":"button","name":"Close"}]})";
+  std::vector<std::string> replies;
+  for (const char* q : {"one", "two", "three", "four"}) {
+    replies.push_back(base::StrCat(
+        {R"({"name":"page.find","arguments":{"query":")", q, R"("}})"}));
+  }
+  replies.push_back(
+      R"({"name":"task.ask","arguments":{"question":"I can't find the date box. Is it on another page?","options":["Yes","No"]}})");
+  mojom::TaskOutcomePtr outcome = Run(replies, /*max_steps=*/20);
+  ASSERT_TRUE(outcome);
+  EXPECT_EQ(outcome->status, mojom::TaskStatus::kAskedTheUser)
+      << outcome->message;
+  bool told = false;
+  for (const std::string& prompt : model_->user_prompts) {
+    told = told || prompt.find("You are stuck") != std::string::npos;
+  }
+  EXPECT_TRUE(told);
+}
+
+// What the user types while Zep works reaches the model as THEIR words.
+TEST_F(TaskLoopTest, AMessageTypedMidTaskReachesTheModel) {
+  runner_.later_observation_json =
+      R"({"url":"https://a.example/","title":"A","elements":[],)"
+      R"("user_says":["use the 7:30 one"]})";
+  Run({R"({"name":"page.scroll","arguments":{"direction":"down","amount":"page"}})",
+       R"({"name":"task.complete","arguments":{"answer":"ok"}})"});
+  ASSERT_GE(model_->user_prompts.size(), 2u);
+  const std::string& second = model_->user_prompts[1];
+  EXPECT_NE(second.find("The user just told you: \"use the 7:30 one\""),
+            std::string::npos);
+  EXPECT_NE(second.find("TASK: Find the spec sheet\n(The user added"),
+            std::string::npos);
+  EXPECT_EQ(second.find("user_says"), std::string::npos)
+      << "the raw field must not be left in the page data";
 }
 
 TEST_F(TaskLoopTest, AModelThatShufflesOnAFrozenPageStopsToo) {
