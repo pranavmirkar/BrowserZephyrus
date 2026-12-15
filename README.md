@@ -124,7 +124,7 @@ Zephyrus is an India-first fork: it understands Hinglish voice commands, offers 
 |---|---|
 | <img src="docs/screenshots/search-card.jpg" alt="Search card"> | <img src="docs/screenshots/glance.jpg" alt="Glance"> |
 | <img src="docs/screenshots/shield.jpg" alt="Shield popup"> | <img src="docs/screenshots/compact-mode.jpg" alt="Compact mode"> |
-| <img src="docs/screenshots/floating-sidebar.jpg" alt="Floating sidebar layout"> | <img src="docs/screenshots/horizontal-tabs.jpg" alt="Horizontal tabs layout"> |
+| <img src="docs/screenshots/one-strip.jpg" alt="One strip layout"> | <img src="docs/screenshots/horizontal-tabs.jpg" alt="Horizontal tabs layout"> |
 
 </details>
 
