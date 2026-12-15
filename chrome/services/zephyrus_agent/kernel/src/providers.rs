@@ -275,7 +275,14 @@ pub(crate) fn build_with(
             // mostly "what is the next click", and `low` is markedly faster and
             // consolidates its calls. Empty leaves the provider's default, which
             // is what a model that does not take the field must get.
-            if !turn.effort.is_empty() {
+            // "off" is low effort with no thinking at all: the reply is only
+            // the tool call. Haiku 5.5 accepts disabled thinking at `high` or
+            // below; Opus 5.5 and Sonnet 5.5 do not, so the loop sends it only
+            // to Haiku.
+            if turn.effort == "off" {
+                body["thinking"] = json!({"type": "disabled"});
+                body["output_config"] = json!({"effort": "low"});
+            } else if !turn.effort.is_empty() {
                 body["output_config"] = json!({"effort": turn.effort});
             }
             ("/v1/messages".to_string(), body)
@@ -676,6 +683,18 @@ mod tests {
             assert!(error.starts_with("the AI service has run out of credit"), "{error}");
             assert!(!error.contains("  "), "runs of spaces in: {error}");
         }
+    }
+
+    #[test]
+    fn effort_off_disables_thinking_at_low_effort() {
+        let mut off = turn(Kind::Anthropic);
+        off.effort = "off";
+        let body = body_of(&off);
+        assert_eq!(body["thinking"]["type"], "disabled");
+        assert_eq!(body["output_config"]["effort"], "low");
+        let mut low = turn(Kind::Anthropic);
+        low.effort = "low";
+        assert!(body_of(&low).get("thinking").is_none());
     }
 
     #[test]

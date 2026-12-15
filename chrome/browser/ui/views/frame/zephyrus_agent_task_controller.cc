@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -359,6 +360,8 @@ void ZephyrusAgentTaskController::Run(mojom::PendingApprovalPtr approved) {
     cloud->model = cloud_config_->model;
     cloud->force_tool = cloud_config_->force_tool;
     cloud->native_transcript = cloud_config_->native_transcript;
+    cloud->thinking_off = base::CommandLine::ForCurrentProcess()->HasSwitch(
+        "zephyrus-agent-thinking-off");
     // Room for thinking as well as the call: on current Claude models thinking
     // is always on and counts against this cap, and 1,024 was used up before
     // the model chose anything. The spending limit is what bounds cost.

@@ -271,6 +271,9 @@ class TaskLoop {
   std::string effort_;
   // A call has been refused, or the task is long: think harder from here on.
   bool struggling_ = false;
+  // The next step reasons rather than acts (see AskModel): think even when
+  // routine steps run with thinking off.
+  bool think_next_ = false;
   // The text of the agent's most recent page.read, and only that one -- an
   // older read is replaced, so the prompt is bounded however long the reading.
   std::string last_read_;

@@ -179,6 +179,9 @@ struct CloudModel {
   // Falls back to the retelling for the rest of the task if the provider
   // refuses the conversation.
   bool native_transcript = false;
+  // Routine steps with no thinking at all (Haiku only). Experimental: set by
+  // --zephyrus-agent-thinking-off while it is measured.
+  bool thinking_off = false;
   uint32 max_tokens_per_step;
 
   // List prices in US dollars per million tokens, from the browser's table.

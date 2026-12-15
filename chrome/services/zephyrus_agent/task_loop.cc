@@ -370,6 +370,11 @@ TaskLoop::TaskLoop(const Kernel& kernel,
          // length (under 300 tokens: 1.6 s; over 600: 5.2 s).
          base::StartsWith(cloud_->model, "claude-haiku-5"))) {
       effort_ = "low";
+      // EXPERIMENT (2026-12-15): no thinking at all on Haiku's routine steps.
+      if (base::StartsWith(cloud_->model, "claude-haiku-5") &&
+          cloud_->thinking_off) {
+        effort_ = "off";
+      }
     }
     if (cloud_->native_transcript) {
       conversation_ = new_conversation();
@@ -718,9 +723,17 @@ void TaskLoop::AskModel() {
   // or the task has run past a handful of steps. `low` is right for "click the
   // next link" and is what left a long, tangled task -- writing into an editor,
   // recovering from a wrong field -- to be given up half done.
-  const std::string effort =
+  std::string effort =
       !effort_.empty() && (struggling_ || steps_ > 8) ? std::string("medium")
                                                        : effort_;
+  // With thinking off, a step that must REASON still thinks: the first one
+  // (the plan) and the one after a page.read (picking the answer out of what
+  // was read). Every other step -- click the field, type, press Enter -- is a
+  // reply of one tool call and gains nothing from thinking.
+  if (effort == "off" && (steps_ <= 1 || think_next_)) {
+    effort = "low";
+  }
+  think_next_ = false;
   // Built here, in the kernel: the browser never shapes what the model is told.
   if (UsingTranscript() && !opening_set_) {
     opening_set_ = true;
@@ -1022,6 +1035,10 @@ void TaskLoop::OnProposed(const std::string& response) {
     // fix is in the not-a-tool-call path above; leaving it out here left the
     // trap open one function away from where it was closed.
     ++refused_repeats_;
+    // A repeat is the clearest sign the model is not reasoning about what it
+    // sees. It used to leave `struggling_` alone, so a model with thinking off
+    // re-read one Amazon page four times without ever thinking (2026-12-15).
+    struggling_ = true;
 
     // Enough. A run that has proposed the same refused call three times is not
     // making progress, and spending the rest of the budget proving it is the
@@ -1184,6 +1201,9 @@ void TaskLoop::OnExecuted(std::string tool,
   const bool refused = outcome->status != mojom::ToolStatus::kOk;
   if (refused) {
     struggling_ = true;
+  }
+  if (tool == "page.read") {
+    think_next_ = true;
   }
   // A reload puts the page back as it was first loaded -- a wizard returns to
   // step one, a form to empty -- so doing again what was done on it before is
