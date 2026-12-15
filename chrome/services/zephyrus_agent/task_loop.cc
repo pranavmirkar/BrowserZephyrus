@@ -363,7 +363,12 @@ TaskLoop::TaskLoop(const Kernel& kernel,
     if (cloud_->kind == "anthropic" &&
         (base::StartsWith(cloud_->model, "claude-opus-5") ||
          base::StartsWith(cloud_->model, "claude-sonnet-5") ||
-         base::StartsWith(cloud_->model, "claude-fable-5"))) {
+         base::StartsWith(cloud_->model, "claude-fable-5") ||
+         // Haiku 5.5 takes effort too, and defaults to MEDIUM. Left out, every
+         // Haiku step thought at medium: MEASURED (S6, 2026-12-15) 79% of
+         // its output tokens were thinking, and a reply's latency tracks its
+         // length (under 300 tokens: 1.6 s; over 600: 5.2 s).
+         base::StartsWith(cloud_->model, "claude-haiku-5"))) {
       effort_ = "low";
     }
     if (cloud_->native_transcript) {
