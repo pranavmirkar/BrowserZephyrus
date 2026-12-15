@@ -75,10 +75,10 @@ Zephyrus is an India-first fork: it understands Hinglish voice commands, offers 
 <td width="50%" valign="top">
 
 ### Privacy
-- Built-in ad and tracker blocking, cookie-banner removal, Secure DNS
+- Built-in ad and tracker blocking, cookie-banner removal, and **Shield DNS**, which checks unfamiliar sites against Cloudflare and Quad9 before they load
 - **Tracking-parameter removal:** `utm_*`, `fbclid`, `gclid` and the like are stripped from a link before the page is requested, so the site (and anyone you share the URL with) never learns who sent you. Parameters that carry state (`id`, `q`, `code`, `state`) are left alone
 - **Shield** popup per site and a **privacy report**: companies, third-party domains, fingerprinting attempts
-- Fingerprint randomization against audio, WebGL and font probing
+- Fingerprint randomization: canvas, audio, WebGL, fonts, screen size and memory read differently every launch and on every site
 - **Private Workspace:** separate storage, erased when you close it
 
 </td>
@@ -109,12 +109,12 @@ Zephyrus is an India-first fork: it understands Hinglish voice commands, offers 
 
 | | |
 |---|---|
-| **Three layouts** | Classic sidebar, floating sidebar, or horizontal tabs. Plus a compact mode that folds the toolbar into the sidebar. |
+| **Four layouts** | Classic sidebar (the default), clipping sidebar that slides over the page, horizontal tabs, or one strip with everything in a single row. Compact mode hides the bars in any of them. |
 | **Glance** | Alt+click a link for a preview card over the page, with expand and side-by-side buttons. |
 | **Search card** | Ctrl+T opens one search bar with an engine picker: Zep Search, Google, Brave, Bing, Yahoo India, DuckDuckGo. |
 | **Mascot skins** | The pixel Zep, or a lens-shaped skin with a static or animated fluid fill. |
-| **Material 3 Expressive UI** | Light and dark, following the OS. |
-| **First-run onboarding** | Five short steps: privacy, appearance, workspaces, assistant. |
+| **Material 3 Expressive UI** | Follows Windows, or light or dark by choice. |
+| **Welcome tour** | Opens in a tab on first run: your look, workspaces, Zep (AI key, voice, My details), privacy and search engine. Reopen it from the menu. |
 
 <details>
 <summary><b>More screenshots</b></summary>
