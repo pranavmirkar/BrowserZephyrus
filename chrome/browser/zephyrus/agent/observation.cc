@@ -496,9 +496,20 @@ std::string AsLabel(std::string text, bool take_first_line) {
 // control, looking outward a few levels: a label cell beside the control's
 // cell, a <span> before an <input>. Stops at another form control, whose text
 // belongs to it.
+//
+// Eight levels, not four. A type-ahead box (react-select and its many copies)
+// wraps its <input> in five layers of <div>, and the label sits beside the
+// outermost: on demoqa's form "Subjects" is six levels up. At four the box had
+// no name, was dropped, and the agent spent eight steps hunting for a field it
+// was never shown (S6 r_demoqa, 2026-12-15). Further out is still safe: the
+// walk gives up at the first sibling that holds another control.
+constexpr int kLabelSearchLevels = 8;
+
 std::string NearbyLabel(const ui::AXNode& node, bool after_first) {
   const ui::AXNode* current = &node;
-  for (int level = 0; current && current->parent() && level < 4; ++level) {
+  for (int level = 0; current && current->parent() &&
+                      level < kLabelSearchLevels;
+       ++level) {
     const ui::AXNode* parent = current->parent();
     const auto& siblings = parent->children();
     size_t at = 0;

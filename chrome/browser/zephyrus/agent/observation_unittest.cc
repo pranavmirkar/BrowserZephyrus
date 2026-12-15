@@ -114,6 +114,48 @@ TEST(ObservationTest, NamesAnUnlabelledFieldFromTheTextBesideIt) {
   EXPECT_EQ(observation.elements[1].name, "Male");
 }
 
+// demoqa.com's "Subjects": a react-select box. The <input> is five <div>s deep
+// and the label is beside the outermost, six levels up. It used to be dropped.
+TEST(ObservationTest, NamesADeeplyWrappedTypeAheadBoxFromItsLabel) {
+  ui::AXNodeData root = MakeNode(1, ax::mojom::Role::kRootWebArea);
+  ui::AXNodeData row = MakeNode(2, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData label_col = MakeNode(3, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData label = MakeNode(4, ax::mojom::Role::kLabelText);
+  ui::AXNodeData label_text =
+      MakeNode(5, ax::mojom::Role::kStaticText, "Subjects");
+  ui::AXNodeData field_col = MakeNode(6, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData container = MakeNode(7, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData control = MakeNode(8, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData values = MakeNode(9, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData sizer = MakeNode(10, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData wrapper = MakeNode(11, ax::mojom::Role::kGenericContainer);
+  ui::AXNodeData input = MakeNode(12, ax::mojom::Role::kTextFieldWithComboBox);
+  root.child_ids = {2};
+  row.child_ids = {3, 6};
+  label_col.child_ids = {4};
+  label.child_ids = {5};
+  field_col.child_ids = {7};
+  container.child_ids = {8};
+  control.child_ids = {9};
+  values.child_ids = {10};
+  sizer.child_ids = {11};
+  wrapper.child_ids = {12};
+
+  ui::AXTreeUpdate update;
+  update.root_id = 1;
+  update.nodes = {root,      row,     label_col, label,  label_text, field_col,
+                  container, control, values,    sizer,  wrapper,    input};
+  update.has_tree_data = true;
+  update.tree_data.tree_id = ui::AXTreeID::CreateNewAXTreeID();
+  Observation observation =
+      BuildObservation(update, "https://example.org/form", "Form",
+                       kMaxObservedElements, kMaxObservedTextLength);
+
+  ASSERT_EQ(observation.elements.size(), 1u);
+  EXPECT_EQ(observation.elements[0].role, "combobox");
+  EXPECT_EQ(observation.elements[0].name, "Subjects");
+}
+
 // A model describes what it wants instead of quoting a name. The whole-string
 // test found nothing for any such query.
 TEST(ObservationTest, FindMatchesADescriptionByItsWords) {

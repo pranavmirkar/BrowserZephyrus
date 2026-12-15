@@ -2229,16 +2229,51 @@ void BrowserToolSurface::TypeLine(
     std::move(done).Run();
     return;
   }
-  TypeText(widget, "\n");
   const base::TimeDelta pause =
       index == 0 ? base::Milliseconds(350)
                  : base::Milliseconds(lines->size() > 200 ? 15
                                           : lines->size() > 40 ? 60 : 130);
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE,
-      base::BindOnce(&BrowserToolSurface::TypeLine, weak_factory_.GetWeakPtr(),
-                     lines, index + 1, std::move(page), std::move(done)),
-      pause);
+  auto press_enter = base::BindOnce(
+      [](base::WeakPtr<BrowserToolSurface> self,
+         std::shared_ptr<std::vector<std::string>> lines, size_t index,
+         base::WeakPtr<content::Page> page, base::TimeDelta pause,
+         base::OnceClosure done) {
+        if (!self) {
+          return;
+        }
+        content::WebContents* contents = self->ActiveContents();
+        content::RenderWidgetHost* widget =
+            contents && contents->GetPrimaryMainFrame()
+                ? contents->GetPrimaryMainFrame()->GetRenderWidgetHost()
+                : nullptr;
+        if (!widget || !self->IsCurrentPage(page)) {
+          self->Notify(PointerEvent::Kind::kTypeEnd, self->pointer_position_);
+          std::move(done).Run();
+          return;
+        }
+        self->TypeText(widget, "\n");
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+            FROM_HERE,
+            base::BindOnce(&BrowserToolSurface::TypeLine, self, lines,
+                           index + 1, std::move(page), std::move(done)),
+            pause);
+      },
+      weak_factory_.GetWeakPtr(), lines, index, std::move(page), pause,
+      std::move(done));
+
+  // Typed words, then Enter: let the page answer the words FIRST. A type-ahead
+  // box (react-select, a station or city picker) opens its suggestions a frame
+  // or a fetch after the input event, and Enter is what picks one. Sent in the
+  // same burst, the Enter found no list open and SUBMITTED THE FORM instead,
+  // half filled -- MEASURED twice running on demoqa's "Subjects" (S6 r_demoqa,
+  // 2026-12-15). Only for a short entry (a value and its Enter); a body of text
+  // with many lines keeps its pace.
+  if (!(*lines)[index].empty() && lines->size() <= 2) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE, std::move(press_enter), base::Milliseconds(450));
+    return;
+  }
+  std::move(press_enter).Run();
 }
 
 void BrowserToolSurface::TypeStep(bool select_all,
