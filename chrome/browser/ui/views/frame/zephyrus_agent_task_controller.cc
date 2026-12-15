@@ -8,6 +8,7 @@
 
 #include "base/functional/bind.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/stringprintf.h"
 #include "chrome/browser/browser_process.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/common/encryptor.h"
@@ -489,6 +490,15 @@ void ZephyrusAgentTaskController::OnAnswered(bool approved) {
 void ZephyrusAgentTaskController::Finish(mojom::TaskOutcomePtr outcome) {
   if (!done_) {
     return;
+  }
+  // How the task ENDED. A task the loop stops on its own (stuck, out of
+  // budget) used to leave no line at all: the trace just went quiet, which
+  // reads exactly like a hang (S6 r_train, 2026-12-15).
+  if (outcome) {
+    AgentTrace(base::StringPrintf("DONE status=%d steps=%d ",
+                                  static_cast<int>(outcome->status),
+                                  static_cast<int>(outcome->steps)) +
+               outcome->message.substr(0, 300) + "\n");
   }
   std::move(done_).Run(std::move(outcome));
 }
