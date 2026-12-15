@@ -64,6 +64,10 @@ inline constexpr char kMascotLensFillPref[] = "zephyrus.agent.mascot_lens_fill";
 // Whether the agent keeps what it is told across chats (long-term memory). On by
 // default; the chat memory a follow-up needs is separate and always on.
 inline constexpr char kMemoryPref[] = "zephyrus.agent.memory";
+// How fast Zep moves the pointer and types: "careful", "balanced", "fast".
+inline constexpr char kActionSpeedPref[] = "zephyrus.agent.action_speed";
+// The motion scale for the saved speed (see BrowserToolSurface::SetMotionScale).
+float ActionSpeedScale(const PrefService& prefs);
 inline constexpr char kCloudScreenshotsPref[] =
     "zephyrus.agent.cloud.screenshots";
 // kind -> base64 of the OSCrypt ciphertext of that provider's key.

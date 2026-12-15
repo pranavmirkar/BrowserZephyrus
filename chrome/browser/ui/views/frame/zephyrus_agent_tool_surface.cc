@@ -21,6 +21,7 @@
 #include "base/task/thread_pool.h"
 #include "base/files/file_util.h"
 #include "base/strings/strcat.h"
+#include "base/strings/stringprintf.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -793,6 +794,7 @@ void BrowserToolSurface::TakeSnapshot(ObserveCallback callback) {
   // kAXModeWebContentsOnly rather than kAXModeComplete: we want the page's own
   // tree, not the platform-facing one, and asking for less keeps the snapshot
   // cheaper on pages with a lot of nodes.
+  snapshot_requested_ = base::TimeTicks::Now();
   contents->RequestAXTreeSnapshot(
       base::BindOnce(&BrowserToolSurface::OnSnapshot, weak_factory_.GetWeakPtr(),
                      std::move(callback), contents->GetLastCommittedURL().spec(),
@@ -807,6 +809,11 @@ void BrowserToolSurface::OnSnapshot(ObserveCallback callback,
                                     std::string url,
                                     std::string title,
                                     ui::AXTreeUpdate& update) {
+  zephyrus::agent::AgentTrace(base::StringPrintf(
+      "SNAPSHOT %dms nodes=%zu\n",
+      static_cast<int>(
+          (base::TimeTicks::Now() - snapshot_requested_).InMilliseconds()),
+      update.nodes.size()));
   if (has_answered_ && url != answered_url_) {
     find_query_.clear();
   }
@@ -966,12 +973,39 @@ void BrowserToolSurface::OnSnapshot(ObserveCallback callback,
       arrival_signature_ = arrival_signature;
       stable_rounds_ = 0;
     }
-    stable = stable_rounds_ >= kStableRoundsOnArrival && !still_the_old_page;
+    // Two agreeing looks are enough once the network has gone quiet: the
+    // third look was there for pages still fetching their content, and the
+    // fetch watcher now answers that directly. MEASURED (S6, 2026-12-15): 62
+    // arrivals at a median 0.9 s each.
+    const int rounds_needed =
+        still_fetching ? kStableRoundsOnArrival : kStableRoundsOnArrival - 1;
+    stable = stable_rounds_ >= rounds_needed && !still_the_old_page;
     // Kept current so the ordinary rule below resumes cleanly afterwards.
     settle_signature_ = signature;
   } else {
     stable = signature == settle_signature_;
+    // Nearly the same counts as the same. A page with a clock, a live count or
+    // a ticker never matches itself exactly, and every such page used to run
+    // to the deadline. MEASURED (S6, 2026-12-15): 19 settles waited 2.5 s each
+    // for nothing, 49 s of one suite run. Same address, same number of things,
+    // and at most one in twenty changed is a page that has finished reacting.
+    std::vector<std::string> items;
+    items.reserve(observation.elements.size());
+    for (const ObservedNode& node : observation.elements) {
+      items.push_back(node.role + " :: " + node.name + " :: " + node.value);
+    }
+    if (!stable && !settle_items_.empty() &&
+        items.size() == settle_items_.size() &&
+        observation.url == settle_url_) {
+      size_t changed = 0;
+      for (size_t i = 0; i < items.size(); ++i) {
+        changed += items[i] != settle_items_[i];
+      }
+      stable = changed * 20 <= std::max<size_t>(items.size(), 20);
+    }
     settle_signature_ = signature;
+    settle_items_ = std::move(items);
+    settle_url_ = observation.url;
   }
 
   const int rounds_allowed =
@@ -994,9 +1028,21 @@ void BrowserToolSurface::OnSnapshot(ObserveCallback callback,
     return;
   }
 
+  // Where the waiting went, for the trace: how long, how many looks, and
+  // which condition was still holding when it ended.
+  zephyrus::agent::AgentTrace(base::StringPrintf(
+      "SETTLE %dms rounds=%d stable=%d fetching=%d navigating=%d awaiting=%d "
+      "arrived=%d oldpage=%d elements=%zu\n",
+      static_cast<int>(
+          (base::TimeTicks::Now() - settle_started_).InMilliseconds()),
+      settle_rounds_, stable, still_fetching, navigating,
+      awaiting_navigation, just_arrived, still_the_old_page,
+      observation.elements.size()));
   settle_rounds_ = 0;
   stable_rounds_ = 0;
   settle_signature_.clear();
+  settle_items_.clear();
+  settle_url_.clear();
   arrival_signature_.clear();
   fetch_watcher_.reset();
 
@@ -1726,19 +1772,23 @@ void BrowserToolSurface::ClickStep(gfx::Point at,
 void BrowserToolSurface::MoveThen(gfx::PointF target, base::OnceClosure then) {
   auto path = std::make_shared<PointerPath>(PointerStart(target), target,
                                             path_seed_++);
+  // Action speed (Careful / Balanced / Fast): the same path, travelled in a
+  // fraction of the time. The shape and the events a page sees are unchanged.
+  const float scale = motion_scale_;
   RunTimeline(
-      path->duration(),
+      path->duration() * scale,
       base::BindRepeating(
           [](base::WeakPtr<BrowserToolSurface> self,
-             std::shared_ptr<PointerPath> path, base::TimeDelta elapsed) {
+             std::shared_ptr<PointerPath> path, float scale,
+             base::TimeDelta elapsed) {
             if (!self) {
               return;
             }
-            const gfx::PointF at = path->At(elapsed);
+            const gfx::PointF at = path->At(elapsed / scale);
             self->SendMouse(blink::WebInputEvent::Type::kMouseMove, at);
             self->Notify(PointerEvent::Kind::kMove, at);
           },
-          weak_factory_.GetWeakPtr(), path),
+          weak_factory_.GetWeakPtr(), path, scale),
       std::move(then));
 }
 
@@ -1825,7 +1875,8 @@ void BrowserToolSurface::HoverStep(gfx::Point at,
                  }
                  self->Notify(PointerEvent::Kind::kArrive, target);
                  self->Later(
-                     base::Milliseconds(220),
+                     std::max(base::Milliseconds(220) * self->motion_scale_,
+                              base::Milliseconds(120)),
                      base::BindOnce(
                          [](base::WeakPtr<BrowserToolSurface> self,
                             base::OnceClosure done) {
@@ -2105,7 +2156,8 @@ void BrowserToolSurface::ScrollStep(gfx::Point screen_from,
 void BrowserToolSurface::ScrollGlide(gfx::PointF at,
                                      float pixels,
                                      base::OnceClosure done) {
-  const base::TimeDelta duration = ScrollDuration(pixels);
+  const base::TimeDelta duration =
+      std::max(ScrollDuration(pixels) * motion_scale_, base::Milliseconds(40));
   const int direction = pixels > 0 ? 1 : -1;
   struct Progress {
     float sent = 0;
@@ -2245,9 +2297,10 @@ void BrowserToolSurface::TypeStep(bool select_all,
   // In a burst rather than one instant, so the character visibly types and the
   // page sees keystrokes arrive over time; never more than half a second
   // however long the text, because the task is waiting on it.
-  const base::TimeDelta duration = std::clamp(
-      base::Milliseconds(4) * static_cast<int64_t>(wide.size()),
-      base::Milliseconds(120), base::Milliseconds(500));
+  const base::TimeDelta duration =
+      std::clamp(base::Milliseconds(4) * static_cast<int64_t>(wide.size()),
+                 base::Milliseconds(120), base::Milliseconds(500)) *
+      motion_scale_;
   auto typed = std::make_shared<size_t>(0);
   RunTimeline(
       duration,

@@ -105,6 +105,32 @@ class LookModel : public ui::ComboboxModel {
   }
 };
 
+constexpr std::array<const char*, 3> kSpeeds = {"careful", "balanced", "fast"};
+
+class SpeedModel : public ui::ComboboxModel {
+ public:
+  size_t GetItemCount() const override { return kSpeeds.size(); }
+  std::u16string GetItemAt(size_t index) const override {
+    switch (index) {
+      case 0:
+        return u"Careful: easy to follow";
+      case 1:
+        return u"Balanced";
+      default:
+        return u"Fast: quickest";
+    }
+  }
+};
+
+size_t IndexOfSpeed(const std::string& speed) {
+  for (size_t i = 0; i < kSpeeds.size(); ++i) {
+    if (speed == kSpeeds[i]) {
+      return i;
+    }
+  }
+  return 1;
+}
+
 size_t IndexOfLook(zephyrus::agent::MascotLook look) {
   for (size_t i = 0; i < kLooks.size(); ++i) {
     if (kLooks[i] == look) {
@@ -269,6 +295,13 @@ class ZephyrusAgentSettings : public views::BubbleDialogDelegateView {
     look_->GetViewAccessibility().SetName(u"Mascot look");
     look_->SetSelectedIndex(
         IndexOfLook(zephyrus::agent::ReadMascotLook(*prefs_)));
+    // How fast Zep moves and types. Fast still shows every step, just quicker.
+    body->AddChildView(std::make_unique<m3::SectionLabel>(u"Zep's speed"));
+    speed_ = body->AddChildView(std::make_unique<views::Combobox>(
+        std::make_unique<SpeedModel>()));
+    speed_->GetViewAccessibility().SetName(u"Zep's speed");
+    speed_->SetSelectedIndex(
+        IndexOfSpeed(prefs_->GetString(zephyrus::agent::kActionSpeedPref)));
     // One row for both what is remembered and how to forget it, at the size of
     // the other actions, rather than a paragraph and a button of its own.
     forget_memory_ = body->AddChildView(std::make_unique<views::MdTextButton>(
@@ -506,6 +539,10 @@ class ZephyrusAgentSettings : public views::BubbleDialogDelegateView {
         *prefs_, kLooks[std::min(look_->GetSelectedIndex().value_or(0),
                                  kLooks.size() - 1)]);
     prefs_->SetBoolean(zephyrus::agent::kMemoryPref, memory_->is_on());
+    prefs_->SetString(
+        zephyrus::agent::kActionSpeedPref,
+        kSpeeds[std::min(speed_->GetSelectedIndex().value_or(1),
+                         kSpeeds.size() - 1)]);
 
     const std::string key = base::UTF16ToUTF8(
         base::TrimWhitespace(key_->field()->GetText(), base::TRIM_ALL));
@@ -562,6 +599,7 @@ class ZephyrusAgentSettings : public views::BubbleDialogDelegateView {
   raw_ptr<m3::SwitchRow> screenshots_ = nullptr;
   raw_ptr<m3::SwitchRow> mascot_ = nullptr;
   raw_ptr<views::Combobox> look_ = nullptr;
+  raw_ptr<views::Combobox> speed_ = nullptr;
   raw_ptr<m3::SwitchRow> memory_ = nullptr;
   raw_ptr<views::MdTextButton> forget_memory_ = nullptr;
   raw_ptr<views::Label> privacy_ = nullptr;

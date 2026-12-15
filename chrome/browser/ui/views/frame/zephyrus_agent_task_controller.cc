@@ -139,6 +139,10 @@ void ZephyrusAgentTaskController::Begin() {
   // The agent moves the pointer and turns the wheel the way a hand does, and
   // whoever is drawing the mascot is told where the pointer is.
   surface_->SetHumanMotion(true);
+  if (browser_ && browser_->GetProfile()) {
+    surface_->SetMotionScale(
+        ActionSpeedScale(*browser_->GetProfile()->GetPrefs()));
+  }
   if (delegate_) {
     surface_->SetPointerObserver(delegate_->GetPointerObserver());
   }

@@ -447,7 +447,13 @@ void ToolExecutor::Perform(const std::string& tool,
     //
     // This does not need the pages to match, only the addresses -- which is
     // exactly the case that is provably pointless.
-    if (SameDestination(GURL(surface_->GetActiveUrl()), *url)) {
+    // The query counts here. SameDestination ignores it, which is right for
+    // checking an ARRIVAL (sites rewrite their parameters) and wrong for
+    // refusing a navigation: on a search site every new search differs only
+    // in its query. MEASURED (S6 r_amazon, 2026-12-15): a new Amazon search
+    // was refused as "you are already on that page", twice in one task.
+    const GURL current(surface_->GetActiveUrl());
+    if (SameDestination(current, *url) && current.query() == url->query()) {
       std::move(callback).Run(
           Failed("you are already on that page. Look at what it shows and act "
                  "on something that is on it."));

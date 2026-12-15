@@ -75,6 +75,9 @@ class BrowserToolSurface : public ToolSurface {
   // the difference -- which is the point where it matters: menus that open on
   // hover, and pages that watch for a pointer that never moved.
   void SetHumanMotion(bool enabled) { human_motion_ = enabled; }
+  // How long the pointer, typing and scrolling take, as a fraction of the
+  // human pace: 1 careful, 0.5 balanced, 0.2 fast.
+  void SetMotionScale(float scale) { motion_scale_ = scale; }
 
   // Told where the pointer is and what it is doing, to draw it. Not owned;
   // must outlive this or be cleared with null.
@@ -316,6 +319,9 @@ class BrowserToolSurface : public ToolSurface {
   bool has_previous_ = false;
 
   std::string settle_signature_;
+  // The previous look, item by item, for the "nearly the same" test.
+  std::vector<std::string> settle_items_;
+  std::string settle_url_;
   std::string find_query_;
   size_t max_elements_ = kMaxObservedElements;
   size_t max_text_length_ = kMaxObservedTextLength;
@@ -370,6 +376,8 @@ class BrowserToolSurface : public ToolSurface {
   // The look in flight is a quick one. See ToolSurface::ObserveQuick.
   bool quick_look_ = false;
   bool human_motion_ = false;
+  float motion_scale_ = 1.0f;
+  base::TimeTicks snapshot_requested_;
   raw_ptr<PointerObserver> pointer_observer_ = nullptr;
   std::deque<InputStep> input_queue_;
   bool input_running_ = false;

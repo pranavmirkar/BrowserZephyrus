@@ -1086,6 +1086,22 @@ TEST_F(ToolExecutorTest, ARedirectToAnotherSiteIsStillArriving) {
   EXPECT_NE(result.value_json.find("myaadhaarbeta"), std::string::npos);
 }
 
+// A new search on the same site is a new page (S6 r_amazon, 2026-12-15).
+TEST_F(ToolExecutorTest, ANewSearchOnTheSameSiteIsNotTheSamePage) {
+  surface_.active_url = "https://www.amazon.in/s?k=boat+wireless+earbuds";
+  surface_.lands_on = "https://www.amazon.in/s?k=boat+true+wireless+earbuds";
+  ToolExecutor::Result result = Run(
+      "browser.navigate",
+      R"({"url":"https://www.amazon.in/s?k=boat+true+wireless+earbuds"})");
+  EXPECT_EQ(result.status, Status::kOk) << result.message;
+  // The very same address is still refused.
+  surface_.active_url = "https://www.amazon.in/s?k=boat+true+wireless+earbuds";
+  result = Run(
+      "browser.navigate",
+      R"({"url":"https://www.amazon.in/s?k=boat+true+wireless+earbuds"})");
+  EXPECT_EQ(result.status, Status::kFailed);
+}
+
 TEST_F(ToolExecutorTest, ArrivingWhereAskedIsSuccess) {
   surface_.lands_on = "https://example.org/docs/spec";
   ToolExecutor::Result result =

@@ -60,6 +60,7 @@ void RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(kMascotSkinPref, "zep");
   registry->RegisterStringPref(kMascotLensFillPref, "static");
   registry->RegisterBooleanPref(kMemoryPref, true);
+  registry->RegisterStringPref(kActionSpeedPref, "balanced");
   RegisterMyDetailsPrefs(registry);
   registry->RegisterDictionaryPref(kCloudKeysPref);
   registry->RegisterListPref(kCloudWorkspacesPref);
@@ -238,6 +239,17 @@ std::optional<VoiceCredentials> LoadVoiceCredentials(
     credentials.endpoint = BundledProxyUrl() + "/api/assemblyai/transcribe";
   }
   return credentials;
+}
+
+float ActionSpeedScale(const PrefService& prefs) {
+  const std::string& speed = prefs.GetString(kActionSpeedPref);
+  if (speed == "careful") {
+    return 1.0f;
+  }
+  if (speed == "fast") {
+    return 0.2f;
+  }
+  return 0.5f;
 }
 
 bool HasSavedKey(const PrefService& prefs, std::string_view kind) {
