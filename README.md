@@ -100,6 +100,8 @@ Zephyrus is an India-first fork: it understands Hinglish voice commands, offers 
 - Real isolation: one profile, a storage partition per workspace, so each has its own cookies and logins and extensions still work
 - A colour, icon and appearance for each, so you can tell them apart at a glance
 - Switch from the title bar
+- **Favourites:** pinned tabs sit as tiles at the top of the sidebar, in full rows; drag to reorder, drag a tab in to pin it, drag a tile out to unpin
+- **Bring Arc over:** one click turns Arc's spaces into workspaces, its pins into tabs, its folders into sets and its favourites into pinned tabs
 
 </td>
 </tr>
@@ -110,6 +112,8 @@ Zephyrus is an India-first fork: it understands Hinglish voice commands, offers 
 | | |
 |---|---|
 | **Four layouts** | Classic sidebar (the default), clipping sidebar that slides over the page, horizontal tabs, or one strip with everything in a single row. Compact mode hides the bars in any of them. |
+| **Cinematic gradient** | Six presets (Dusk, Lagoon, Ember, Nebula, Fern, Graphite) behind the title bar, sidebar and page margin, with film grain, in light and dark, every colour held to 7:1 text contrast. Tab cards and the address field turn to glass over it. An experimental switch lets the colours drift. |
+| **The page as a sheet** | The page card stands on the window: a short shadow, a rim and a bevel along its edge. |
 | **Glance** | Alt+click a link for a preview card over the page, with expand and side-by-side buttons. |
 | **Search card** | Ctrl+T opens one search bar with an engine picker: Zep Search, Google, Brave, Bing, Yahoo India, DuckDuckGo. |
 | **Mascot skins** | The pixel Zep, or a lens-shaped skin with a static or animated fluid fill. |
