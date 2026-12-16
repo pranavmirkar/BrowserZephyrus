@@ -189,7 +189,9 @@
 #include "chrome/browser/ui/views/frame/tab_modal_dialog_host.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/top_container_view.h"
-#include "chrome/browser/ui/views/frame/zephyrus_aurora_view.h"
+#include "chrome/browser/ui/views/frame/zephyrus_gradient_view.h"
+#include "chrome/browser/ui/views/frame/zephyrus_card_bevel_view.h"
+#include "chrome/browser/zephyrus/gradient/gradient_presets.h"
 #include "chrome/browser/ui/views/frame/zephyrus_empty_background.h"
 #include "chrome/browser/ui/views/frame/zephyrus_m3.h"
 #include "chrome/browser/ui/views/frame/zephyrus_window_backdrop.h"
@@ -200,6 +202,9 @@
 #include "chrome/browser/ui/views/frame/zephyrus_search_overlay.h"
 #include "chrome/browser/ui/views/frame/zephyrus_agent_mascot_overlay.h"
 #include "chrome/browser/ui/views/frame/zephyrus_onboarding.h"
+#include "chrome/browser/ui/views/frame/zephyrus_privacy_popup.h"
+#include "chrome/browser/ui/views/frame/zephyrus_arc_import.h"
+#include "chrome/browser/ui/views/frame/zephyrus_workspace_setup.h"
 #include "chrome/browser/ui/views/frame/zephyrus_settings_popup.h"
 #include "chrome/browser/ui/views/frame/zephyrus_hands_free.h"
 #include "chrome/browser/ui/views/frame/zephyrus_mascot_bubble.h"
@@ -1152,14 +1157,13 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
       views::kElementIdentifierKey,
       BrowserViewLayoutViews::kMainBackgroundRegionElementId);
 
-  // Zephyrus: the aurora is the window ground -- the first view after the plain
-  // background, so every surface of the chrome paints on top of it and the light
-  // lies behind every control. Not in a private window, whose chrome is a
-  // deliberate flat grey that must not borrow colour from the page.
+  // Zephyrus: the cinematic gradient is the window ground -- the first view
+  // after the plain background, so every surface of the chrome paints on top
+  // of it. Not in a private window, whose flat grey is how you know it is one.
   if (zephyrus::IsTypeNormal(browser_) &&
       !browser_->GetProfile()->IsOffTheRecord()) {
-    zephyrus_aurora_ =
-        AddChildView(std::make_unique<zephyrus::ZephyrusAuroraView>(this));
+    zephyrus_gradient_ =
+        AddChildView(std::make_unique<zephyrus::ZephyrusGradientView>(this));
   }
 
   top_container_ = AddChildView(std::make_unique<TopContainerView>(this));
@@ -1176,6 +1180,14 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
   auto multi_contents_view = std::make_unique<MultiContentsView>(
       this, std::make_unique<MultiContentsViewDelegateImpl>(*browser_));
   multi_contents_view_ = AddChildView(std::move(multi_contents_view));
+  // Zephyrus: the page card's shadow, rim and bevel, directly above the page
+  // and below everything added after it (sidebar, overlays). Normal windows
+  // only, as the gradient: a private window keeps its plain look.
+  if (zephyrus::IsTypeNormal(browser_) &&
+      !browser_->GetProfile()->IsOffTheRecord()) {
+    zephyrus_card_bevel_ =
+        AddChildView(std::make_unique<zephyrus::ZephyrusCardBevelView>());
+  }
 
   set_contents_view(multi_contents_view_);
 
@@ -1406,11 +1418,14 @@ BrowserView::BrowserView(BrowserWindowInterface* browser)
       base::BindRepeating(&BrowserView::UpdateFullscreenAllowedFromPolicy,
                           base::Unretained(this), CanFullscreen()));
   UpdateFullscreenAllowedFromPolicy(CanFullscreen());
-  if (zephyrus_aurora_) {
-    registrar_.Add(zephyrus::kAuroraPref,
-                   base::BindRepeating(&BrowserView::OnZephyrusAuroraPrefChanged,
-                                       base::Unretained(this)));
-    OnZephyrusAuroraPrefChanged();
+  if (zephyrus_gradient_) {
+    for (const char* pref :
+         {zephyrus::gradient::kPresetPref, zephyrus::gradient::kMotionPref}) {
+      registrar_.Add(pref, base::BindRepeating(
+                               &BrowserView::OnZephyrusGradientPrefChanged,
+                               base::Unretained(this)));
+    }
+    OnZephyrusGradientPrefChanged();
   }
   if (zephyrus_tab_strip_) {
     // Every window follows the layout live, the same moment it is picked.
@@ -1499,7 +1514,7 @@ BrowserView::~BrowserView() {
   browser_widget_ = nullptr;
   main_background_region_ = nullptr;
   top_container_ = nullptr;
-  zephyrus_aurora_ = nullptr;
+  zephyrus_gradient_ = nullptr;
   web_app_frame_toolbar_ = nullptr;
   web_app_window_title_ = nullptr;
   horizontal_tab_strip_region_view_ = nullptr;
@@ -1509,6 +1524,7 @@ BrowserView::~BrowserView() {
   find_bar_host_view_ = nullptr;
   infobar_container_ = nullptr;
   multi_contents_view_ = nullptr;
+  zephyrus_card_bevel_ = nullptr;
   main_shadow_overlay_ = nullptr;
   window_scrim_view_ = nullptr;
   side_panel_content_transition_scrim_view_ = nullptr;
@@ -2532,7 +2548,6 @@ void BrowserView::OnActiveTabChanged(content::WebContents* old_contents,
 
   // Zephyrus: after the split view has been shown or hidden above, so the
   // pages reported are the ones actually on show.
-  NotifyZephyrusAuroraPanes();
 
   CHECK_DEREF(TranslateBubbleController::From(browser_.get())).CloseBubble();
 }
@@ -3491,8 +3506,8 @@ void BrowserView::DidStartLoading() {
   }
 }
 
-bool BrowserView::IsZephyrusAuroraBackgroundFor(const views::View* view) const {
-  if (!zephyrus_aurora_ || !zephyrus_aurora_->IsShowing()) {
+bool BrowserView::IsZephyrusGroundBackgroundFor(const views::View* view) const {
+  if (!zephyrus_gradient_ || !zephyrus_gradient_->IsShowing()) {
     return false;
   }
   // The title bar and toolbar -- unless the bar is floating over the page in
@@ -3514,37 +3529,49 @@ bool BrowserView::IsZephyrusAuroraBackgroundFor(const views::View* view) const {
   return false;
 }
 
-void BrowserView::UpdateZephyrusAurora() {
-  if (!zephyrus_aurora_) {
+void BrowserView::UpdateZephyrusGround() {
+  if (zephyrus_card_bevel_ && GetWidget()) {
+    zephyrus_card_bevel_->SetBoundsRect(GetLocalBounds());
+    std::vector<zephyrus::ZephyrusCardBevelView::Card> bevel;
+    // Full screen, or a window with no margin round the page: the page IS
+    // the window and there is no sheet to stand up.
+    if (!IsFullscreen()) {
+      for (const auto& [rect, radius] : ZephyrusPageCards(/*as_drawn=*/true)) {
+        bevel.push_back({rect, radius});
+      }
+    }
+    zephyrus_card_bevel_->SetCards(std::move(bevel));
+  }
+  if (!zephyrus_gradient_) {
     return;
   }
-  // The surfaces the aurora stands in for decide whether to paint their own fill
+  // The surfaces the gradient stands in for decide whether to paint their own fill
   // when they PAINT, and a view that has not been invalidated does not paint
   // again: the docked sidebar's layer kept the opaque fill it painted while it
   // was still floating, and hid the glow behind a stale slab. So the moment
-  // "does the aurora stand in for this view" changes, that view repaints.
+  // "does the gradient stand in for this view" changes, that view repaints.
   const std::array<views::View*, 3> stand_ins = {
       top_container_, zephyrus_sidebar_.get(), zephyrus_tab_strip_.get()};
   for (size_t i = 0; i < stand_ins.size(); ++i) {
-    const bool now = stand_ins[i] && IsZephyrusAuroraBackgroundFor(stand_ins[i]);
-    if (now != zephyrus_aurora_stand_in_[i]) {
-      zephyrus_aurora_stand_in_[i] = now;
+    const bool now = stand_ins[i] && IsZephyrusGroundBackgroundFor(stand_ins[i]);
+    if (now != zephyrus_ground_stand_in_[i]) {
+      zephyrus_ground_stand_in_[i] = now;
       stand_ins[i]->SchedulePaint();
       if (i == 0 && toolbar_) {
         toolbar_->SchedulePaint();
       }
     }
   }
-  zephyrus_aurora_->SetBoundsRect(GetLocalBounds());
-  // A split view paints an opaque slab behind its two pages; with the aurora
+  zephyrus_gradient_->SetBoundsRect(GetLocalBounds());
+  // A split view paints an opaque slab behind its two pages; with the gradient
   // showing the slab goes, so the glow reaches the gap and the margin round each
   // page. And every pane's container, not just the active one: the other pane's
   // container keeps whatever ground it was last given, and that would hide it.
   if (multi_contents_view_) {
     multi_contents_view_->SetZephyrusBackgroundHidden(
-        zephyrus_aurora_->IsShowing());
+        zephyrus_gradient_->IsShowing());
   }
-  if (zephyrus_aurora_->IsShowing() && multi_contents_view_) {
+  if (zephyrus_gradient_->IsShowing() && multi_contents_view_) {
     for (const auto& container :
          multi_contents_view_->contents_container_views()) {
       if (container && container->background()) {
@@ -3552,37 +3579,34 @@ void BrowserView::UpdateZephyrusAurora() {
       }
     }
   }
-  const ui::ColorProvider* provider = GetColorProvider();
-  if (!GetWidget() || !provider) {
+  // The glass follows the gradient. Also set here, after every layout,
+  // because the location bar does not exist yet when the pref is first read.
+  if (LocationBarView* location_bar = GetLocationBarView()) {
+    location_bar->SetZephyrusGlass(zephyrus_gradient_->IsShowing());
+  }
+  if (zephyrus_sidebar_) {
+    zephyrus_sidebar_->SetZephyrusGlass(zephyrus_gradient_->IsShowing());
+  }
+  if (!GetWidget()) {
     return;
   }
 
-  std::vector<zephyrus::ZephyrusAuroraView::Surface> surfaces;
-  // The title bar and toolbar.
-  if (top_container_ && top_container_->GetVisible() &&
-      !top_container_->layer() && !top_container_->bounds().IsEmpty()) {
-    surfaces.push_back({top_container_->bounds(), provider->GetColor(kColorToolbar)});
+  std::vector<zephyrus::ZephyrusGradientView::Card> cards;
+  for (const auto& [rect, radius] : ZephyrusPageCards()) {
+    cards.push_back({rect, radius});
   }
-  // The docked sidebar column, in its own fill: where the page card has been
-  // pushed aside, the glow comes through the column the card left behind.
-  if (zephyrus_sidebar_attached_ && zephyrus_sidebar_ && contents_container()) {
-    const int open = ZephyrusSidebarOpenWidth();
-    const gfx::Rect container = contents_container()->bounds();
-    if (open > 0 && !container.IsEmpty() && zephyrus_sidebar_->background()) {
-      surfaces.push_back(
-          {gfx::Rect(container.x() - open, container.y(), open,
-                     container.height()),
-           zephyrus_sidebar_->background()->color().ResolveToSkColor(provider)});
-    }
-  }
+  zephyrus_gradient_->SetCards(std::move(cards));
+}
 
+std::vector<std::pair<gfx::Rect, float>> BrowserView::ZephyrusPageCards(
+    bool as_drawn) const {
   // Every page card on show: one, or two in a split view.
-  std::vector<zephyrus::ZephyrusAuroraView::Card> cards;
+  std::vector<std::pair<gfx::Rect, float>> cards;
   if (multi_contents_view_ && multi_contents_view_->GetVisible()) {
     const gfx::RoundedCornersF& radii = multi_contents_view_->GetBackgroundRadii();
     const float radius =
         std::max({radii.upper_left(), radii.upper_right(), radii.lower_left(),
-                  radii.lower_right(), 12.0f});
+                  radii.lower_right(), as_drawn ? 0.0f : 12.0f});
     // Each visible page is a card: one, or two side by side in a split view.
     for (const auto& container :
          multi_contents_view_->contents_container_views()) {
@@ -3597,7 +3621,7 @@ void BrowserView::UpdateZephyrusAurora() {
       // card's leading edge, so the visible card starts where the sidebar ends.
       // Without this the glow would run on along the top edge above the sidebar
       // and stop dead against it.
-      if (zephyrus_sidebar_ && !zephyrus_sidebar_attached_ &&
+      if (!as_drawn && zephyrus_sidebar_ && !zephyrus_sidebar_attached_ &&
           zephyrus_sidebar_->GetVisible()) {
         const int covered_right =
             zephyrus_sidebar_->bounds().x() +
@@ -3611,50 +3635,48 @@ void BrowserView::UpdateZephyrusAurora() {
       if (card.IsEmpty()) {
         continue;
       }
-      cards.push_back({card, radius});
-    }
-  }
-  zephyrus_aurora_->SetGeometry(GetZephyrusThemeColor(), std::move(surfaces),
-                                std::move(cards));
-}
-
-void BrowserView::NotifyZephyrusAuroraPanes() {
-  if (!zephyrus_aurora_ || !multi_contents_view_) {
-    return;
-  }
-  std::vector<content::WebContents*> panes;
-  if (multi_contents_view_->IsInSplitView()) {
-    for (const auto& container :
-         multi_contents_view_->contents_container_views()) {
-      if (container && container->contents_view()) {
-        panes.push_back(container->contents_view()->web_contents());
+      // As drawn: the radius the page's own layer is clipped to, which is
+      // where the visible curve comes from (ContentsContainerView rounds the
+      // ContentsWebView's layer; the background radii can read 0).
+      float drawn_radius = radius;
+      if (as_drawn && contents->layer()) {
+        const gfx::RoundedCornersF& r =
+            contents->layer()->rounded_corner_radii();
+        drawn_radius = std::max({r.upper_left(), r.upper_right(),
+                                 r.lower_left(), r.lower_right()});
       }
+      cards.emplace_back(card, drawn_radius);
     }
-  } else if (content::WebContents* active = web_contents()) {
-    panes.push_back(active);
   }
-  zephyrus_aurora_->OnPanesChanged(panes);
+  return cards;
 }
 
-void BrowserView::OnZephyrusAuroraPrefChanged() {
-  if (!zephyrus_aurora_) {
+void BrowserView::OnZephyrusGradientPrefChanged() {
+  if (!zephyrus_gradient_) {
     return;
   }
-  zephyrus_aurora_->SetAuroraEnabled(
-      browser_->GetProfile()->GetPrefs()->GetBoolean(zephyrus::kAuroraPref));
-  // Every surface the aurora stands in for has to pick its own fill up again (or
-  // put it down): the page card's margin has to be re-decided, and everything
-  // repaints.
+  PrefService* prefs = browser_->GetProfile()->GetPrefs();
+  zephyrus_gradient_->SetPreset(
+      prefs->GetInteger(zephyrus::gradient::kPresetPref));
+  zephyrus_gradient_->SetMotion(
+      prefs->GetBoolean(zephyrus::gradient::kMotionPref));
+  // Every surface the gradient stands in for has to pick its own fill up
+  // again (or put it down): the page card's margin has to be re-decided, and
+  // everything repaints.
+  const bool glass = zephyrus_gradient_->IsShowing();
+  if (zephyrus_sidebar_) {
+    zephyrus_sidebar_->SetZephyrusGlass(glass);
+  }
+  if (LocationBarView* location_bar = GetLocationBarView()) {
+    location_bar->SetZephyrusGlass(glass);
+  }
   zephyrus_last_contents_container_ = 0;
   UpdateZephyrusTitlebarColor();
-  UpdateZephyrusAurora();
+  UpdateZephyrusGround();
   SchedulePaint();
 }
 
 void BrowserView::DidStopLoading() {
-  if (zephyrus_aurora_) {
-    zephyrus_aurora_->OnPageSettled(web_contents());
-  }
   if (LocationBarView* location_bar = GetLocationBarView()) {
     location_bar->SetZephyrusLoading(false);
   }
@@ -3761,7 +3783,7 @@ void BrowserView::UpdateZephyrusTitlebarColor() {
       // card. Leaving it unpainted is what lets the backdrop show in the margin
       // around the card and beside the sidebar.
       if (zephyrus::HasWindowBackdrop(GetWidget()) ||
-          (zephyrus_aurora_ && zephyrus_aurora_->IsShowing())) {
+          (zephyrus_gradient_ && zephyrus_gradient_->IsShowing())) {
         contents_container->SetBackground(nullptr);
       } else {
         contents_container->SetBackground(
@@ -3819,7 +3841,7 @@ void BrowserView::UpdateZephyrusEmptyState() {
     // as the one in UpdateZephyrusTitlebarColor -- an opaque fill here hides
     // the glass everywhere except the non-client edge.
     if (zephyrus::HasWindowBackdrop(GetWidget()) ||
-        (zephyrus_aurora_ && zephyrus_aurora_->IsShowing())) {
+        (zephyrus_gradient_ && zephyrus_gradient_->IsShowing())) {
       contents_container()->SetBackground(nullptr);
     } else {
       contents_container()->SetBackground(
@@ -4979,7 +5001,6 @@ void BrowserView::OnSplitTabChanged(const SplitTabChange& change) {
 
   // Zephyrus: a split was made, unmade or had its pages swapped.
   if (change.type != SplitTabChange::Type::kVisualsChanged) {
-    NotifyZephyrusAuroraPanes();
   }
 }
 
@@ -5861,6 +5882,91 @@ void BrowserView::OnWidgetActivationChanged(views::Widget* widget,
                     }
                     return;
                   }
+                  // More surfaces, opened by name for the website's replica
+                  // to be checked against: =settings, =customize, =search,
+                  // =switcher, =setup (new workspace), =privacy, and =titlebar
+                  // (title bar pinned again, sidebar still pinned).
+                  {
+                    const std::string what =
+                        base::CommandLine::ForCurrentProcess()
+                            ->GetSwitchValueASCII("zephyrus-test-compact");
+                    if (what == "arc") {
+                      zephyrus::StartArcImport(
+                          zephyrus::AsBrowser(view->browser()));
+                      return;
+                    }
+                    if (what == "settings") {
+                      ZephyrusSettingsPopup::MaybeShow(
+                          zephyrus::AsBrowser(view->browser()),
+                          ZephyrusSettingsPopup::Section::kSettings);
+                      return;
+                    }
+                    if (what == "customize" && view->zephyrus_customize_panel()) {
+                      view->zephyrus_customize_panel()->Open();
+                      return;
+                    }
+                    if (what == "search") {
+                      ZephyrusSearchOverlay::Show(zephyrus::AsBrowser(view->browser()));
+                      return;
+                    }
+                    if (what == "switcher") {
+                      ZephyrusTabSwitcher::CycleOrShow(zephyrus::AsBrowser(view->browser()), true);
+                      return;
+                    }
+                    if (what == "setup") {
+                      zephyrus::ShowWorkspaceSetup(
+                          view.get(), view->toolbar_->location_bar_view(), 0);
+                      return;
+                    }
+                    if (what == "privacy") {
+                      zephyrus_privacy::ShowPrivacyPopup(zephyrus::AsBrowser(view->browser()),
+                                       view->toolbar_->location_bar_view());
+                      return;
+                    }
+                    // =demo-tabs: a pinned tab, a two-tab set and two more
+                    // workspaces, to see how the sidebar draws them.
+                    if (what == "demo-tabs" || what == "demo-tabs-titlebar") {
+                      TabStripModel* model = view->browser()->GetTabStripModel();
+                      if (model->count() >= 4) {
+                        model->SetTabPinned(0, true);
+                        model->AddToNewGroup({2, 3});
+                      }
+                      if (auto* ws = view->zephyrus_workspace_manager()) {
+                        ZephyrusWorkspaceOptions work;
+                        work.name = u"Work";
+                        work.glyph = u"briefcase";
+                        work.seed = SkColorSetRGB(0x3b, 0x6f, 0xd8);
+                        work.dark = false;
+                        ws->AddWorkspace(work);
+                        ZephyrusWorkspaceOptions study;
+                        study.name = u"Study";
+                        study.glyph = u"book";
+                        study.seed = SkColorSetRGB(0x0f, 0x8f, 0x86);
+                        study.dark = false;
+                        ws->AddWorkspace(study);
+                        ws->SwitchToWorkspaceByIndex(0);
+                      }
+                      if (what == "demo-tabs-titlebar") {
+                        view->ToggleZephyrusTitlebarPinned();
+                      }
+                      return;
+                    }
+                    if (what == "titlebar") {
+                      view->ToggleZephyrusTitlebarPinned();
+                      return;
+                    }
+                    // =pins: every tab but the last pinned, sidebar docked,
+                    // to see the favourites grid.
+                    if (what == "pins") {
+                      TabStripModel* model =
+                          view->browser()->GetTabStripModel();
+                      for (int i = 0; i + 1 < model->count(); ++i) {
+                        model->SetTabPinned(i, true);
+                      }
+                      view->ToggleZephyrusTitlebarPinned();
+                      return;
+                    }
+                  }
                   // =menu opens the three-dots menu instead, to inspect it.
                   if (base::CommandLine::ForCurrentProcess()
                           ->GetSwitchValueASCII("zephyrus-test-compact") ==
@@ -6625,9 +6731,9 @@ void BrowserView::Layout(PassKey) {
   }
   UpdateZephyrusCustomizePanelBounds();
   ApplyZephyrusSidebarReveal();
-  // The aurora follows the cards and the docked column, frame by frame while
-  // they slide.
-  UpdateZephyrusAurora();
+  // The gradient's card shadows follow the cards, frame by frame while they
+  // slide.
+  UpdateZephyrusGround();
 
   // Zephyrus: stop here while the sidebar column is sliding.
   //
@@ -6989,7 +7095,7 @@ void BrowserView::OnThemeChanged() {
   // refresh: the toolbar's token can move even when the frame's does not.
   zephyrus_page_color_.reset();
   UpdateZephyrusTitlebarColor();
-  UpdateZephyrusAurora();
+  UpdateZephyrusGround();
 
   // Publish the resolved palette for every Zephyrus surface that cannot reach a
   // ColorProvider of its own.

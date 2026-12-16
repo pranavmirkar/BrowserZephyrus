@@ -219,6 +219,10 @@ class ZephyrusSidebarView : public views::View,
   // Zephyrus: adapts the sidebar's panel, text and icon colors to the active
   // page color. std::nullopt restores the default dark frosted look.
   void SetZephyrusColor(std::optional<SkColor> page_color);
+  // The cinematic gradient is behind the panel: the tab cards become glass (a
+  // translucent wash) instead of solid tonal fills, which read as heavy slabs
+  // on the colour.
+  void SetZephyrusGlass(bool glass);
 
   // views::View:
   void OnThemeChanged() override;
@@ -271,6 +275,15 @@ class ZephyrusSidebarView : public views::View,
   void OnRowDragged(views::View* row, int y_in_container);
   void OnRowDragFinished();
   void CancelRowDrag();
+  // Favourite tiles: dragged within the grid to reorder, or out onto the
+  // list to unpin. `view` is the tile.
+  void OnTileDragged(views::View* view, const gfx::Point& cursor_screen);
+  void OnTileDragFinished(views::View* view, const gfx::Point& cursor_screen);
+  // A tab row dragged over the favourites: opens a slot for it and returns
+  // true, meaning a drop here pins it.
+  bool UpdateFavoritesDropTarget(const gfx::Point& cursor_screen,
+                                 int dragged_index);
+  void ClearFavoritesDropTarget();
   // Tucks the panel if the cursor ended the gesture outside it.
   void TuckAwayIfCursorLeft();
 
@@ -337,6 +350,7 @@ class ZephyrusSidebarView : public views::View,
   raw_ptr<views::View> favorites_container_ = nullptr;
 
   std::optional<SkColor> page_color_;
+  bool glass_ = false;
 
   bool revealed_ = false;
   std::unique_ptr<views::MouseWatcher> mouse_watcher_;
@@ -509,6 +523,9 @@ class ZephyrusSidebarView : public views::View,
   };
   DropSlotNeighbours TakeDropSlot();
   raw_ptr<views::View> drop_slot_ = nullptr;
+  // The favourites grid, remade with the list. A ZephyrusFavoritesGrid,
+  // which is private to the .cc.
+  raw_ptr<class ZephyrusFavoritesGrid> favorites_grid_ = nullptr;
   void CreateSetDragProxy(const std::u16string& title,
                           const std::string& icon_key,
                           const gfx::Size& size,

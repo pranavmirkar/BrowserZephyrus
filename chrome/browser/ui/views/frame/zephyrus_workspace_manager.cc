@@ -21,6 +21,11 @@
 #include <array>
 
 #include "base/functional/bind.h"
+#include "base/i18n/case_conversion.h"
+#include "chrome/browser/ui/browser_tabrestore.h"
+#include "components/sessions/core/serialized_navigation_entry.h"
+#include "components/sessions/core/serialized_user_agent_override.h"
+#include "ui/base/page_transition_types.h"
 #include "base/containers/span.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
@@ -1347,6 +1352,96 @@ int ZephyrusWorkspaceManager::AddWorkspace(
   NotifyChanged();
   PersistState();
   return id;
+}
+
+int ZephyrusWorkspaceManager::AddWorkspaceQuietly(
+    const ZephyrusWorkspaceOptions& options) {
+  const int id = store_->AllocateWorkspaceId();
+  const size_t position = store_->workspaces().size();
+  constexpr size_t kMaxNameLength = 40;
+  std::u16string name(
+      base::TrimWhitespace(options.name, base::TRIM_ALL).substr(
+          0, kMaxNameLength));
+  std::u16string glyph = zephyrus::FindWorkspaceIcon(options.glyph)
+                             ? options.glyph
+                             : std::u16string();
+  Workspace workspace{id, std::move(name), DefaultColorForIndex(position),
+                      std::move(glyph)};
+  workspace.partition_name = options.separate_sign_ins
+                                 ? zephyrus::WorkspacePartitionName(id)
+                                 : std::string();
+  store_->workspaces().push_back(std::move(workspace));
+  store_->SetLook(id, options.seed, options.dark, /*clear_wallpaper=*/true);
+  // NOT current, no tab, no theme mirror: the window stays on the workspace
+  // the person is looking at. A workspace with no tabs gets its New Tab Page
+  // when it is first switched to (SwitchToWorkspace).
+  NotifyChanged();
+  PersistState();
+  return id;
+}
+
+int ZephyrusWorkspaceManager::FindWorkspaceByName(
+    const std::u16string& name) const {
+  const std::u16string wanted =
+      base::i18n::ToLower(base::TrimWhitespace(name, base::TRIM_ALL));
+  if (wanted.empty()) {
+    return 0;
+  }
+  for (const Workspace& workspace : workspaces()) {
+    if (base::i18n::ToLower(workspace.name) == wanted) {
+      return workspace.id;
+    }
+  }
+  return 0;
+}
+
+bool ZephyrusWorkspaceManager::HasTabWithUrl(int workspace_id,
+                                             const GURL& url) const {
+  for (int i = 0; i < tab_strip_model_->count(); ++i) {
+    content::WebContents* contents = tab_strip_model_->GetWebContentsAt(i);
+    if (!tab_strip_model_->IsTabPinned(i) &&
+        GetWorkspaceForContents(contents) != workspace_id) {
+      continue;
+    }
+    if (contents->GetVisibleURL() == url) {
+      return true;
+    }
+  }
+  return false;
+}
+
+content::WebContents* ZephyrusWorkspaceManager::AddUnloadedTab(
+    int workspace_id,
+    const GURL& url,
+    const std::u16string& title,
+    std::optional<tab_groups::TabGroupId> group,
+    bool pinned) {
+  if (!GetWorkspace(workspace_id) || !url.is_valid()) {
+    return nullptr;
+  }
+  sessions::SerializedNavigationEntry entry;
+  entry.set_index(0);
+  entry.set_virtual_url(url);
+  entry.set_original_request_url(url);
+  entry.set_title(title);
+  entry.set_transition_type(ui::PAGE_TRANSITION_AUTO_BOOKMARK);
+  entry.set_timestamp(base::Time::Now());
+  // The tab's cookie jar is fixed when it is made, so the partition goes
+  // with it: browser_tabrestore.cc reads this key first.
+  const std::map<std::string, std::string> extra_data = {
+      {zephyrus::kWorkspaceExtraDataKey, base::NumberToString(workspace_id)}};
+  // And the tab is filed under the workspace when it is inserted.
+  pending_forced_workspace_id_ = workspace_id;
+  content::WebContents* contents = chrome::AddRestoredTab(
+      browser_, base::span_from_ref(entry), tab_strip_model_->count(),
+      /*selected_navigation=*/0, /*extension_app_id=*/std::string(), group,
+      /*select=*/false, pinned, base::TimeTicks(), base::Time(),
+      /*storage_namespace=*/nullptr, sessions::SerializedUserAgentOverride(),
+      extra_data, /*from_session_restore=*/false,
+      /*is_active_browser=*/std::nullopt);
+  pending_forced_workspace_id_.reset();
+  SchedulePersistState();
+  return contents;
 }
 
 void ZephyrusWorkspaceManager::SetWorkspaceLook(int workspace_id,

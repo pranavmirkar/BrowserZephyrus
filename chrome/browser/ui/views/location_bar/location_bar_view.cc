@@ -1661,6 +1661,14 @@ void LocationBarView::RefreshBackground() {
       opacity, ZephyrusFieldFill(zephyrus_backdrop, /*hovered=*/false),
       ZephyrusFieldFill(zephyrus_backdrop, /*hovered=*/true));
 
+  if (zephyrus_glass_ && !is_caret_visible && !input_in_progress &&
+      !high_contrast) {
+    const bool dark = color_utils::IsDark(zephyrus_backdrop);
+    background_color_ = gfx::Tween::ColorValueBetween(
+        opacity, SkColorSetA(SK_ColorWHITE, dark ? 0x1C : 0x8C),
+        SkColorSetA(SK_ColorWHITE, dark ? 0x2A : 0xB3));
+  }
+
   SkColor border_color = SK_ColorTRANSPARENT;
   if (high_contrast) {
     border_color =
@@ -1680,7 +1688,12 @@ void LocationBarView::RefreshBackground() {
 
   // Keep the views::Textfield in sync. It needs an opaque background to
   // correctly enable subpixel AA.
-  omnibox_view_->SetBackgroundColor(background_color_);
+  // Zephyrus: over glass the text box paints nothing of its own. A second
+  // translucent fill would stack on the field's and show as a darker box.
+  omnibox_view_->SetBackgroundColor(SkColorGetA(background_color_) ==
+                                            SK_AlphaOPAQUE
+                                        ? background_color_
+                                        : SK_ColorTRANSPARENT);
 
   // The divider between indicators and request chips should have the same color
   // as the omnibox.
@@ -1690,6 +1703,14 @@ void LocationBarView::RefreshBackground() {
   }
 
   SchedulePaint();
+}
+
+void LocationBarView::SetZephyrusGlass(bool glass) {
+  if (zephyrus_glass_ == glass) {
+    return;
+  }
+  zephyrus_glass_ = glass;
+  RefreshBackground();
 }
 
 void LocationBarView::SetZephyrusTitlebarColor(std::optional<SkColor> color) {

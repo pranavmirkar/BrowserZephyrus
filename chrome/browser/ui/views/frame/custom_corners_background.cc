@@ -333,11 +333,10 @@ void CustomCornersBackground::Paint(gfx::Canvas* canvas,
     return;
   }
 
-  // Zephyrus: the aurora is the bar's background while it shows (it paints the
-  // same fill itself, with the light in it), and it sits underneath this view,
-  // so a fill here would hide it. Both the toolbar and the top container own one
+  // Zephyrus: the cinematic gradient is the bar's background while it shows,
+  // and it sits underneath this view, so a fill here would hide it. Both the toolbar and the top container own one
   // of these.
-  if (browser_view().IsZephyrusAuroraBackgroundFor(view)) {
+  if (browser_view().IsZephyrusGroundBackgroundFor(view)) {
     return;
   }
 

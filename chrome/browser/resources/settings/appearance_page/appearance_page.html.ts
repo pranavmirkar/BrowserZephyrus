@@ -227,10 +227,21 @@ export function getHtml(this: SettingsAppearancePageElement) {
         ?hidden="${this.showOrganizerPanelEnabled_}">
     </settings-toggle-button>
 
-    <settings-toggle-button class="hr" id="zephyrusAurora"
-        pref-key="zephyrus.appearance.aurora"
-        label="$i18n{zephyrusAuroraLabel}"
-        sub-label="$i18n{zephyrusAuroraSubLabel}">
+    <div class="cr-row hr">
+      <div class="flex cr-padded-text" aria-hidden="true">
+        <div>$i18n{zephyrusGradientLabel}</div>
+        <div class="secondary">$i18n{zephyrusGradientSubLabel}</div>
+      </div>
+      <settings-dropdown-menu id="zephyrusGradient"
+          label="$i18n{zephyrusGradientLabel}"
+          pref-key="zephyrus.appearance.gradient"
+          .menuOptions="${this.zephyrusGradientOptions_}">
+      </settings-dropdown-menu>
+    </div>
+    <settings-toggle-button class="hr" id="zephyrusGradientMotion"
+        pref-key="zephyrus.appearance.gradient_motion"
+        label="$i18n{zephyrusGradientMotionLabel}"
+        sub-label="$i18n{zephyrusGradientMotionSubLabel}">
     </settings-toggle-button>
 
     ${this.showCtrlTabMru_ ? html`

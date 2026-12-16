@@ -114,7 +114,8 @@ class ZephyrusSearchOverlay;
 class ZephyrusGlanceView;
 class ZephyrusGlanceController;
 namespace zephyrus {
-class ZephyrusAuroraView;
+class ZephyrusGradientView;
+class ZephyrusCardBevelView;
 class ZephyrusOnboarding;
 }  // namespace zephyrus
 
@@ -822,20 +823,21 @@ class BrowserView : public BrowserWindow,
   // Zephyrus: updates the title bar tint to match the active web page's color.
   void UpdateZephyrusTitlebarColor();
 
-  // Zephyrus: the Appearance toggle for the aurora changed.
-  void OnZephyrusAuroraPrefChanged();
+  // Zephyrus: the cinematic gradient's preset or motion changed.
+  void OnZephyrusGradientPrefChanged();
 
-  // Zephyrus: whether the aurora is painting `view`'s background for it, in
-  // which case `view` (the toolbar or the top container) must not paint a fill.
-  bool IsZephyrusAuroraBackgroundFor(const views::View* view) const;
+  // Zephyrus: whether the gradient is painting `view`'s background for it, so
+  // `view` must leave its own fill off.
+  bool IsZephyrusGroundBackgroundFor(const views::View* view) const;
 
-  // Zephyrus: tells the aurora where the page cards, the title bar and the
-  // docked sidebar column are. Called after every layout.
-  void UpdateZephyrusAurora();
-
-  // Zephyrus: tells the aurora which pages are on show (one, or two in a split
-  // view). Called wherever that can change.
-  void NotifyZephyrusAuroraPanes();
+  // Zephyrus: tells the gradient where the page cards are, after a layout.
+  void UpdateZephyrusGround();
+  // Zephyrus: the page cards on show (one, or two in a split view), in this
+  // view's coordinates, with their corner radius. `as_drawn` gives each card
+  // as it really is -- untrimmed by a sidebar floating over it, and with its
+  // true radius (0 when square) -- for anything drawn along its edge.
+  std::vector<std::pair<gfx::Rect, float>> ZephyrusPageCards(
+      bool as_drawn = false) const;
 
   // Zephyrus: the active page's color used for dynamic theming (nullopt when it
   // can't be determined). Consumed by the dynamically-themed popups (downloads,
@@ -1491,10 +1493,12 @@ class BrowserView : public BrowserWindow,
   // Northern lights across the title bar and toolbar, in the active page's
   // colours. A child of the top container so it travels with the bar. Null in
   // popups and private windows.
-  raw_ptr<zephyrus::ZephyrusAuroraView> zephyrus_aurora_ = nullptr;
-  // Whether the aurora stood in for the top container, the sidebar and the tab
-  // strip at the last layout; see UpdateZephyrusAurora().
-  std::array<bool, 3> zephyrus_aurora_stand_in_{};
+  raw_ptr<zephyrus::ZephyrusGradientView> zephyrus_gradient_ = nullptr;
+  // The page card's shadow, rim and bevel, above the page.
+  raw_ptr<zephyrus::ZephyrusCardBevelView> zephyrus_card_bevel_ = nullptr;
+  // Whether the gradient stood in for the top container, the sidebar and the
+  // tab strip at the last layout; see UpdateZephyrusGround().
+  std::array<bool, 3> zephyrus_ground_stand_in_{};
   // Drag-to-resize strip over the sidebar/page seam. Owned here rather than by
   // the sidebar because the seam falls partly outside the panel's bounds; see
   // the class comment.

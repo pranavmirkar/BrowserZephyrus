@@ -1,0 +1,31 @@
+# Copyright 2026 The Zephyrus Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//testing/test.gni")
+
+# Reads Arc's StorableSidebar.json into spaces, pins, folders and favourites.
+# No views, no content: the import itself is
+# chrome/browser/ui/views/frame/zephyrus_arc_import.*.
+source_set("arc_import") {
+  sources = [
+    "arc_sidebar.cc",
+    "arc_sidebar.h",
+  ]
+  deps = [
+    "//base",
+    "//url",
+  ]
+}
+
+#   autoninja -C out/Release zephyrus_arc_import_unittests
+test("zephyrus_arc_import_unittests") {
+  sources = [ "arc_sidebar_unittest.cc" ]
+  deps = [
+    ":arc_import",
+    "//base",
+    "//base/test:run_all_unittests",
+    "//testing/gtest",
+    "//url",
+  ]
+}

@@ -336,6 +336,10 @@ class LocationBarView
   // Zephyrus: the elevated-card surface (search bar + results dropdown fill),
   // derived from the page-adapted title bar color. |hovered| brightens it.
   SkColor ZephyrusSurfaceColor(bool hovered = false) const;
+  // Zephyrus: the cinematic gradient is behind the bar. At rest the field is
+  // a translucent wash over it instead of a solid fill; while you type it
+  // goes back to the solid fill so it joins the results card under it.
+  void SetZephyrusGlass(bool glass);
 
   // Zephyrus: omnibox text color that contrasts with the adapted title bar,
   // or std::nullopt to use the theme color.
@@ -667,6 +671,8 @@ class LocationBarView
 
   // Zephyrus: active title bar color (page color), if the omnibox should adapt.
   std::optional<SkColor> zephyrus_titlebar_color_;
+  // The field is glass over the cinematic gradient. See SetZephyrusGlass().
+  bool zephyrus_glass_ = false;
 
   // The focus manager associated with this view. The focus manager is expected
   // to outlive this view.

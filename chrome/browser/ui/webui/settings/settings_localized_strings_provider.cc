@@ -899,12 +899,24 @@ void AddZephyrusAdblockStrings(content::WebUIDataSource* html_source) {
       u"paths, search parameters, cookies and account details. Shield DNS "
       u"skips Incognito and recognized local names. The built-in threat list "
       u"checks sites on this device.");
-  html_source->AddString("zephyrusAuroraLabel", u"Aurora");
+  html_source->AddString("zephyrusGradientLabel", u"Cinematic gradient");
   html_source->AddString(
-      "zephyrusAuroraSubLabel",
-      u"Soft northern lights across the title bar, in the colours of the page "
-      u"you are on. The page is looked at on this device only and nothing is "
-      u"stored or sent.");
+      "zephyrusGradientSubLabel",
+      u"A soft gradient with film grain behind the title bar, the sidebar and "
+      u"the margin round the page.");
+  html_source->AddString("zephyrusGradientOff", u"Off");
+  html_source->AddString("zephyrusGradientDusk", u"Dusk");
+  html_source->AddString("zephyrusGradientLagoon", u"Lagoon");
+  html_source->AddString("zephyrusGradientEmber", u"Ember");
+  html_source->AddString("zephyrusGradientNebula", u"Nebula");
+  html_source->AddString("zephyrusGradientFern", u"Fern");
+  html_source->AddString("zephyrusGradientGraphite", u"Graphite");
+  html_source->AddString("zephyrusGradientMotionLabel",
+                         u"Move the gradient (experimental)");
+  html_source->AddString(
+      "zephyrusGradientMotionSubLabel",
+      u"The colours drift slowly while the window is in use. Uses a little "
+      u"more power.");
   html_source->AddString("zephyrusAdblockEnabledLabel",
                          u"Block ads and trackers");
   html_source->AddString(

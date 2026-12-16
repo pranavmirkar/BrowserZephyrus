@@ -97,8 +97,8 @@ class MultiContentsView
   bool IsInSplitView() const;
 
   // Zephyrus: hides the opaque slab a split view paints behind its two pages.
-  // The aurora is the ground, and its glow has to reach the gap and the margin
-  // round each page, which the slab would cover.
+  // The cinematic gradient is the ground, and it has to show in the gap and
+  // the margin round each page, which the slab would cover.
   void SetZephyrusBackgroundHidden(bool hidden);
 
   // Show the split view without set any WebContents and update the size and

@@ -19,6 +19,7 @@
 #include "base/supports_user_data.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_service_observer.h"
@@ -28,6 +29,8 @@
 class Browser;
 class Profile;
 class TabStripModel;
+
+class GURL;
 
 namespace content {
 class WebContents;
@@ -403,6 +406,30 @@ class ZephyrusWorkspaceManager : public TabStripModelObserver {
   int AddWorkspace();
   // Same, set up the way the setup card describes.
   int AddWorkspace(const ZephyrusWorkspaceOptions& options);
+
+  // ---- Bringing tabs in from another browser (the Arc import) ----
+  //
+  // A workspace made WITHOUT switching to it and without the New Tab Page
+  // AddWorkspace() opens in it: an import makes several at once and leaves the
+  // person where they were.
+  int AddWorkspaceQuietly(const ZephyrusWorkspaceOptions& options);
+  // The first workspace whose name matches `name` ignoring case, or 0. Lets a
+  // second import fill the workspace the first one made instead of a copy.
+  int FindWorkspaceByName(const std::u16string& name) const;
+  // Adds a tab at the end of `workspace_id` that does NOT load until it is
+  // shown -- the way session restore brings tabs back -- so importing two
+  // hundred pins costs two hundred entries, not two hundred pages. In
+  // `group` when given (created if new); pinned tabs ignore the workspace,
+  // as every pinned tab does. Returns null if the workspace is gone.
+  content::WebContents* AddUnloadedTab(
+      int workspace_id,
+      const GURL& url,
+      const std::u16string& title,
+      std::optional<tab_groups::TabGroupId> group,
+      bool pinned);
+  // Whether `workspace_id` already has a tab at `url` (pinned tabs count for
+  // every workspace).
+  bool HasTabWithUrl(int workspace_id, const GURL& url) const;
 
   // Sets a workspace's theme colour and light/dark.
   void SetWorkspaceLook(int workspace_id,

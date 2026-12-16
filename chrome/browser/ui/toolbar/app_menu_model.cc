@@ -7,6 +7,7 @@
 
 #include "chrome/browser/ui/views/frame/zephyrus_private_workspace.h"
 #include "chrome/browser/ui/views/frame/zephyrus_welcome_ui.h"
+#include "chrome/browser/ui/views/frame/zephyrus_arc_import.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1307,6 +1308,10 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
     zephyrus::OpenWelcomePage(browser_);
     return;
   }
+  if (command_id == IDC_ZEPHYRUS_ARC_IMPORT) {
+    zephyrus::StartArcImport(zephyrus::AsBrowser(browser_.get()));
+    return;
+  }
 
   LogMenuMetrics(command_id);
 
@@ -2050,6 +2055,7 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
       // Enabled so its thumbnails are; the row itself does nothing.
       return true;
     case IDC_ZEPHYRUS_WELCOME_TOUR:
+    case IDC_ZEPHYRUS_ARC_IMPORT:
       return true;
     default:
       return chrome::IsCommandEnabled(browser_, command_id);
@@ -2431,6 +2437,11 @@ void AppMenuModel::Build() {
       !browser_->GetProfile()->IsOffTheRecord()) {
     AddItemWithIcon(IDC_ZEPHYRUS_WELCOME_TOUR, u"Welcome tour",
                     ui::ImageModel::FromVectorIcon(vector_icons::kLightbulbIcon,
+                                                   ui::kColorMenuIcon,
+                                                   kDefaultIconSize));
+    // Zephyrus: Arc's spaces, pins and folders, as workspaces, tabs and sets.
+    AddItemWithIcon(IDC_ZEPHYRUS_ARC_IMPORT, u"Bring Arc over\u2026",
+                    ui::ImageModel::FromVectorIcon(kDownloadIcon,
                                                    ui::kColorMenuIcon,
                                                    kDefaultIconSize));
   }

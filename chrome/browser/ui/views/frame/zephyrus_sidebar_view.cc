@@ -128,6 +128,8 @@
 #include "ui/gfx/animation/linear_animation.h"
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/paint_vector_icon.h"
+#include "cc/paint/paint_filter.h"
+#include "ui/views/controls/focus_ring.h"
 #include "ui/gfx/shadow_value.h"
 #include "ui/gfx/skia_paint_util.h"
 #include "ui/views/masked_targeter_delegate.h"
@@ -2176,6 +2178,495 @@ void SlideRowsBelow(views::View* container, views::View* added, int shift) {
 
 // A single tab row: favicon + title, with a close button revealed on hover.
 // Clicking the row (outside the close button) activates the tab.
+}  // namespace
+
+// A favourite: a pinned tab as a tile in the grid at the top of the panel,
+// as Arc's and Zen's are -- but in our material. An M3 Expressive shape,
+// pressed INTO the panel: a resting tile is a shallow well with a soft
+// shadow under its top edge and a hairline of light along its bottom, the
+// way a key sits in a deck. The current tab rises out of its well: it fills,
+// rounds further (the Expressive shape change that says "this one"), casts a
+// soft shadow of its own and catches a line of light on its top edge.
+// Pressing any tile sinks it a step further.
+struct ZephyrusTileColors {
+  SkColor well;          // Resting fill.
+  SkColor well_hover;    // Under the pointer.
+  SkColor raised;        // The current tab.
+  SkColor shadow;        // Inner and outer shadow ink.
+  SkColor highlight;     // The hairline of light.
+  SkColor dot;           // "Playing sound".
+  SkColor lifted;        // A tile held up by a drag.
+  SkColor ring;          // The outline of the slot a drop would fill.
+};
+
+class ZephyrusFavoriteTile : public views::Button {
+  METADATA_HEADER(ZephyrusFavoriteTile, views::Button)
+
+ public:
+  static constexpr int kHeight = 44;
+  // The tile is drawn inset in its bounds, so the raised tile's shadow has
+  // room and never clips against its neighbours.
+  static constexpr int kInset = 2;
+  static constexpr float kRestRadius = 12.0f;
+  static constexpr float kRaisedRadius = 16.0f;
+
+  ZephyrusFavoriteTile(const gfx::ImageSkia& favicon,
+                       const std::u16string& title,
+                       bool is_active,
+                       bool audible,
+                       int model_index,
+                       const ZephyrusTileColors& colors,
+                       base::RepeatingClosure activate)
+      : views::Button(base::BindRepeating(
+            [](base::RepeatingClosure cb, const ui::Event&) { cb.Run(); },
+            std::move(activate))),
+        favicon_(favicon),
+        is_active_(is_active),
+        audible_(audible),
+        model_index_(model_index),
+        colors_(colors) {
+    const std::u16string name = title.empty() ? u"Pinned tab" : title;
+    GetViewAccessibility().SetName(name);
+    SetTooltipText(name);
+    SetFocusBehavior(FocusBehavior::ACCESSIBLE_ONLY);
+    views::FocusRing::Get(this)->SetHaloInset(0);
+  }
+  ZephyrusFavoriteTile(const ZephyrusFavoriteTile&) = delete;
+  ZephyrusFavoriteTile& operator=(const ZephyrusFavoriteTile&) = delete;
+  ~ZephyrusFavoriteTile() override = default;
+
+  int model_index() const { return model_index_; }
+
+  // Dragging: `on_drag` with the cursor on screen, each move once past the
+  // threshold; `on_end` with where it was let go; `on_cancel` if the mouse
+  // was taken away.
+  void SetDragCallbacks(
+      base::RepeatingCallback<void(views::View*, const gfx::Point&)>
+          on_drag,
+      base::RepeatingCallback<void(views::View*, const gfx::Point&)>
+          on_end,
+      base::RepeatingClosure on_cancel) {
+    on_drag_ = std::move(on_drag);
+    on_end_ = std::move(on_end);
+    on_cancel_ = std::move(on_cancel);
+  }
+  // Where in the tile it was taken, so it travels under the same spot.
+  const gfx::Vector2d& grab() const { return grab_; }
+  bool dragging() const { return dragging_; }
+
+  bool OnMousePressed(const ui::MouseEvent& event) override {
+    grab_ = event.location().OffsetFromOrigin();
+    dragging_ = false;
+    return views::Button::OnMousePressed(event);
+  }
+
+  bool OnMouseDragged(const ui::MouseEvent& event) override {
+    constexpr int kDragThreshold = 5;
+    if (!dragging_ &&
+        (event.location() - gfx::Point() - grab_).Length() < kDragThreshold) {
+      return views::Button::OnMouseDragged(event);
+    }
+    if (!dragging_) {
+      dragging_ = true;
+      // Lifted: drawn above its neighbours while it travels.
+      if (layer() && layer()->parent()) {
+        layer()->parent()->StackAtTop(layer());
+      }
+      if (GetWidget()) {
+        GetWidget()->SetCapture(this);
+      }
+      SchedulePaint();
+    }
+    if (on_drag_) {
+      gfx::Point screen = event.location();
+      views::View::ConvertPointToScreen(this, &screen);
+      on_drag_.Run(this, screen);
+    }
+    return true;
+  }
+
+  void OnMouseReleased(const ui::MouseEvent& event) override {
+    if (!dragging_) {
+      views::Button::OnMouseReleased(event);
+      return;
+    }
+    dragging_ = false;
+    // Not forwarded: letting go after a drag must not also open the tab.
+    SetState(views::Button::STATE_NORMAL);
+    if (GetWidget()) {
+      GetWidget()->ReleaseCapture();
+    }
+    SchedulePaint();
+    if (on_end_) {
+      gfx::Point screen = event.location();
+      views::View::ConvertPointToScreen(this, &screen);
+      on_end_.Run(this, screen);
+    }
+  }
+
+  void OnMouseCaptureLost() override {
+    if (!dragging_) {
+      views::Button::OnMouseCaptureLost();
+      return;
+    }
+    // Losing the mouse is not letting go: put it back, change nothing.
+    dragging_ = false;
+    SetState(views::Button::STATE_NORMAL);
+    SchedulePaint();
+    if (on_cancel_) {
+      on_cancel_.Run();
+    }
+  }
+
+  void SetFallbackIcon(const gfx::VectorIcon& icon) {
+    if (favicon_.isNull()) {
+      favicon_ = gfx::CreateVectorIcon(icon, kFaviconSize, colors_.dot);
+    }
+  }
+
+ protected:
+  void StateChanged(views::Button::ButtonState old_state) override {
+    SchedulePaint();
+  }
+
+  void PaintButtonContents(gfx::Canvas* canvas) override {
+    // A tile being dragged is held up off the panel: drawn raised, whatever
+    // it is, and never pressed in.
+    const bool lifted = dragging_;
+    const bool pressed = GetState() == STATE_PRESSED && !lifted;
+    const bool hovered = GetState() == STATE_HOVERED;
+    const bool raised = is_active_ || lifted;
+    gfx::RectF box(GetLocalBounds());
+    box.Inset(kInset);
+    const float radius = raised ? kRaisedRadius : kRestRadius;
+    const SkRRect rrect =
+        SkRRect::MakeRectXY(gfx::RectFToSkRect(box), radius, radius);
+    cc::PaintCanvas* pc = canvas->sk_canvas();
+
+    if (raised && !pressed) {
+      // Raised: a soft shadow under it, then the fill.
+      cc::PaintFlags shadow;
+      shadow.setAntiAlias(true);
+      shadow.setColor(colors_.shadow);
+      shadow.setImageFilter(sk_make_sp<cc::BlurPaintFilter>(
+          2.0f, 2.0f, SkTileMode::kDecal, nullptr));
+      SkRRect under = rrect;
+      under.offset(0, 1.5f);
+      pc->drawRRect(under, shadow);
+    }
+
+    cc::PaintFlags fill;
+    fill.setAntiAlias(true);
+    fill.setColor(is_active_ ? colors_.raised
+                  : lifted   ? colors_.lifted
+                             : (hovered ? colors_.well_hover : colors_.well));
+    pc->drawRRect(rrect, fill);
+
+    pc->save();
+    pc->clipRRect(rrect, /*do_anti_alias=*/true);
+    if (!raised || pressed) {
+      // The well: shadow cast down from the top edge inside it. Deeper while
+      // pressed.
+      const float depth = pressed ? 5.0f : 3.5f;
+      cc::PaintFlags inner;
+      inner.setAntiAlias(true);
+      inner.setStyle(cc::PaintFlags::kStroke_Style);
+      inner.setStrokeWidth(depth * 2);
+      inner.setColor(colors_.shadow);
+      inner.setImageFilter(sk_make_sp<cc::BlurPaintFilter>(
+          depth * 0.7f, depth * 0.7f, SkTileMode::kDecal, nullptr));
+      // Offset by more than the blur reaches, so the shadow lies under the
+      // top edge and the sides and fades out before the bottom: light from
+      // above, a well, not a ring.
+      SkRRect lower = rrect;
+      lower.offset(0, depth * 1.15f);
+      pc->drawRRect(lower, inner);
+    }
+    // The hairline of light: along the bottom of a well, along the top of a
+    // raised tile -- light comes from above, so it catches the edge that
+    // faces it.
+    cc::PaintFlags light;
+    light.setAntiAlias(true);
+    light.setStyle(cc::PaintFlags::kStroke_Style);
+    light.setStrokeWidth(1.0f);
+    light.setColor(colors_.highlight);
+    SkRRect edge = rrect;
+    edge.offset(0, (raised && !pressed) ? 1.0f : -1.0f);
+    pc->drawRRect(edge, light);
+    pc->restore();
+
+    // The favicon, sinking with the tile when it is pressed.
+    if (!favicon_.isNull()) {
+      const gfx::Size icon(kTileIcon, kTileIcon);
+      gfx::Point origin = gfx::ToRoundedPoint(box.CenterPoint());
+      origin.Offset(-icon.width() / 2, -icon.height() / 2 + (pressed ? 1 : 0));
+      canvas->DrawImageInt(favicon_, 0, 0, favicon_.width(), favicon_.height(),
+                           origin.x(), origin.y(), icon.width(), icon.height(),
+                           /*filter=*/true);
+    }
+    // Playing sound: a small dot under the icon.
+    if (audible_) {
+      cc::PaintFlags dot;
+      dot.setAntiAlias(true);
+      dot.setColor(colors_.dot);
+      canvas->DrawCircle(gfx::PointF(box.CenterPoint().x(), box.bottom() - 6),
+                         2.0f, dot);
+    }
+  }
+
+ private:
+  static constexpr int kFaviconSize = 16;
+  static constexpr int kTileIcon = 20;
+
+  gfx::ImageSkia favicon_;
+  const bool is_active_;
+  const bool audible_;
+  const int model_index_;
+  const ZephyrusTileColors colors_;
+  gfx::Vector2d grab_;
+  bool dragging_ = false;
+  base::RepeatingCallback<void(views::View*, const gfx::Point&)>
+      on_drag_;
+  base::RepeatingCallback<void(views::View*, const gfx::Point&)>
+      on_end_;
+  base::RepeatingClosure on_cancel_;
+};
+
+BEGIN_METADATA(ZephyrusFavoriteTile)
+END_METADATA
+
+// The favourites: tiles in rows of up to four that share the width, so one
+// to four favourites always fill a row, as Arc's do.
+//
+// It also runs the two drags that end here. A tile dragged within it slides
+// its neighbours aside as it crosses them; a tab dragged in from the list
+// opens an empty, outlined slot where it would land (the "ghost").
+class ZephyrusFavoritesGrid : public views::View {
+  METADATA_HEADER(ZephyrusFavoritesGrid, views::View)
+
+ public:
+  static constexpr int kColumns = 4;
+  static constexpr int kGap = 4;
+  static constexpr int kBottomPad = 10;
+  static constexpr base::TimeDelta kSlide = base::Milliseconds(180);
+
+  explicit ZephyrusFavoritesGrid(const ZephyrusTileColors& colors)
+      : colors_(colors) {}
+  ZephyrusFavoritesGrid(const ZephyrusFavoritesGrid&) = delete;
+  ZephyrusFavoritesGrid& operator=(const ZephyrusFavoritesGrid&) = delete;
+  ~ZephyrusFavoritesGrid() override = default;
+
+  // Where in the grid a drop would go: the cell whose centre is nearest,
+  // counting `cells` cells. In grid coordinates.
+  size_t SlotAt(const gfx::Point& point, size_t cells) const {
+    size_t best = 0;
+    int best_distance = std::numeric_limits<int>::max();
+    for (size_t cell = 0; cell < cells; ++cell) {
+      const gfx::Vector2d d =
+          CellBounds(cell, cells).CenterPoint() - point;
+      const int distance = d.x() * d.x() + d.y() * d.y();
+      if (distance < best_distance) {
+        best_distance = distance;
+        best = cell;
+      }
+    }
+    return best;
+  }
+
+  // A tab from the list hovering over the grid: an empty slot at `slot`, or
+  // none. The tiles after it slide on to make room.
+  void SetGhost(std::optional<size_t> slot) {
+    if (slot == ghost_) {
+      return;
+    }
+    const auto before = Origins();
+    ghost_ = slot;
+    PreferredSizeChanged();
+    if (parent()) {
+      parent()->DeprecatedLayoutImmediately();
+    }
+    DeprecatedLayoutImmediately();
+    SlideFrom(before, nullptr);
+    SchedulePaint();
+  }
+  const std::optional<size_t>& ghost() const { return ghost_; }
+  size_t tile_count() const { return children().size(); }
+
+  // A tile held at `cursor` (grid coordinates): it follows the pointer, and
+  // the moment it is nearer another slot than its own it takes that slot.
+  void DragTile(views::View* tile, const gfx::Point& cursor,
+                const gfx::Vector2d& grab) {
+    const auto& kids = children();
+    const auto it = std::find(kids.begin(), kids.end(), tile);
+    if (it == kids.end()) {
+      return;
+    }
+    const size_t self = static_cast<size_t>(it - kids.begin());
+    const size_t target = SlotAt(cursor, kids.size());
+    if (target != self) {
+      const auto before = Origins();
+      ReorderChildView(tile, target);
+      DeprecatedLayoutImmediately();
+      SlideFrom(before, tile);
+    }
+    // Under the pointer, exactly: no animation on the held tile.
+    if (ui::Layer* layer = tile->layer()) {
+      layer->GetAnimator()->StopAnimating();
+      gfx::Transform follow;
+      const gfx::Vector2d offset =
+          (cursor - grab) - tile->bounds().origin();
+      follow.Translate(offset.x(), offset.y());
+      layer->SetTransform(follow);
+    }
+  }
+
+  // Let go: the tile settles into its slot.
+  void SettleTile(views::View* tile) {
+    if (ui::Layer* layer = tile->layer()) {
+      Animate(layer, gfx::Transform());
+    }
+  }
+
+  // The order the tiles are in on screen.
+  std::vector<ZephyrusFavoriteTile*> Tiles() const {
+    std::vector<ZephyrusFavoriteTile*> out;
+    for (views::View* child : children()) {
+      if (auto* tile = views::AsViewClass<ZephyrusFavoriteTile>(child)) {
+        out.push_back(tile);
+      }
+    }
+    return out;
+  }
+
+ protected:
+  gfx::Size CalculatePreferredSize(
+      const views::SizeBounds& available_size) const override {
+    const int cells = Cells();
+    const int rows = (cells + kColumns - 1) / kColumns;
+    const int height =
+        rows == 0 ? 0
+                  : rows * ZephyrusFavoriteTile::kHeight + (rows - 1) * kGap +
+                        kBottomPad;
+    return gfx::Size(0, height);
+  }
+
+  void Layout(PassKey) override {
+    const size_t cells = static_cast<size_t>(Cells());
+    const auto& kids = children();
+    for (size_t i = 0; i < kids.size(); ++i) {
+      const size_t cell = (ghost_ && i >= *ghost_) ? i + 1 : i;
+      kids[i]->SetBoundsRect(CellBounds(cell, cells));
+    }
+  }
+
+  void OnPaint(gfx::Canvas* canvas) override {
+    if (!ghost_) {
+      return;
+    }
+    // The empty slot: a well with an outline, the shape a tile will take.
+    gfx::RectF box(CellBounds(*ghost_, static_cast<size_t>(Cells())));
+    box.Inset(ZephyrusFavoriteTile::kInset);
+    const SkRRect rrect = SkRRect::MakeRectXY(
+        gfx::RectFToSkRect(box), ZephyrusFavoriteTile::kRestRadius,
+        ZephyrusFavoriteTile::kRestRadius);
+    cc::PaintFlags fill;
+    fill.setAntiAlias(true);
+    fill.setColor(colors_.well);
+    canvas->sk_canvas()->drawRRect(rrect, fill);
+    cc::PaintFlags ring;
+    ring.setAntiAlias(true);
+    ring.setStyle(cc::PaintFlags::kStroke_Style);
+    ring.setStrokeWidth(1.5f);
+    ring.setColor(colors_.ring);
+    SkRRect inner = rrect;
+    inner.inset(0.75f, 0.75f);
+    canvas->sk_canvas()->drawRRect(inner, ring);
+  }
+
+ private:
+  int Cells() const {
+    return static_cast<int>(children().size()) + (ghost_ ? 1 : 0);
+  }
+
+  // Every row is full. The cells are spread over as few rows as four to a
+  // row allows, as evenly as they go -- the longer rows first -- and each row
+  // shares the whole width among its own tiles. Five favourites are three
+  // and two, not four and a lone tile beside empty space.
+  gfx::Rect CellBounds(size_t cell, size_t cells) const {
+    const int n = std::max(1, static_cast<int>(cells));
+    const int rows = (n + kColumns - 1) / kColumns;
+    const int base = n / rows;
+    const int longer = n % rows;  // This many rows hold base + 1.
+    int row = 0;
+    int column = static_cast<int>(cell);
+    int columns = base + (longer > 0 ? 1 : 0);
+    while (row < rows - 1 && column >= columns) {
+      column -= columns;
+      ++row;
+      columns = base + (row < longer ? 1 : 0);
+    }
+    const int width = this->width();
+    // Exact integer edges so every gap is the same and the last tile meets
+    // the edge.
+    const int left = (width + kGap) * column / columns;
+    const int right = (width + kGap) * (column + 1) / columns - kGap;
+    return gfx::Rect(left, row * (ZephyrusFavoriteTile::kHeight + kGap),
+                     right - left, ZephyrusFavoriteTile::kHeight);
+  }
+
+  // Where each tile is on screen now: its slot plus whatever a slide still
+  // running adds, so a tile in flight carries on from where it is.
+  std::vector<std::pair<views::View*, gfx::Point>> Origins() const {
+    std::vector<std::pair<views::View*, gfx::Point>> out;
+    for (views::View* child : children()) {
+      gfx::Point origin = child->bounds().origin();
+      if (ui::Layer* layer = child->layer()) {
+        const gfx::Vector2dF t = layer->transform().To2dTranslation();
+        origin += gfx::ToRoundedVector2d(t);
+      }
+      out.emplace_back(child, origin);
+    }
+    return out;
+  }
+
+  // FLIP: each tile that moved is put back where it was and slides on.
+  void SlideFrom(const std::vector<std::pair<views::View*, gfx::Point>>& before,
+                 views::View* skip) {
+    for (const auto& [view, origin] : before) {
+      ui::Layer* layer = view->layer();
+      if (view == skip || !layer) {
+        continue;
+      }
+      const gfx::Vector2d delta = origin - view->bounds().origin();
+      if (delta.IsZero()) {
+        continue;
+      }
+      layer->GetAnimator()->StopAnimating();
+      gfx::Transform from;
+      from.Translate(delta.x(), delta.y());
+      layer->SetTransform(from);
+      Animate(layer, gfx::Transform());
+    }
+  }
+
+  static void Animate(ui::Layer* layer, const gfx::Transform& to) {
+    ui::ScopedLayerAnimationSettings settings(layer->GetAnimator());
+    settings.SetTransitionDuration(kSlide);
+    settings.SetTweenType(gfx::Tween::FAST_OUT_SLOW_IN);
+    settings.SetPreemptionStrategy(
+        ui::LayerAnimator::IMMEDIATELY_ANIMATE_TO_NEW_TARGET);
+    layer->SetTransform(to);
+  }
+
+  const ZephyrusTileColors colors_;
+  std::optional<size_t> ghost_;
+};
+
+BEGIN_METADATA(ZephyrusFavoritesGrid)
+END_METADATA
+
+namespace {
+
 class ZephyrusTabRow : public views::Button {
   METADATA_HEADER(ZephyrusTabRow, views::Button)
 
@@ -3503,10 +3994,9 @@ void ZephyrusSidebarView::OnPaintBackground(gfx::Canvas* canvas) {
   // the desktop shows through, so it must be opaque there: transparent, the
   // page's text would run straight through the tab list.
   //
-  // Zephyrus: docked, with the aurora showing, the column stands aside and the
-  // aurora paints this fill itself, so the light from the page card's left edge
-  // reaches through the column.
-  if (browser_view_->IsZephyrusAuroraBackgroundFor(this)) {
+  // Zephyrus: docked, with the cinematic gradient showing, the column stands
+  // aside and the gradient shows through it.
+  if (browser_view_->IsZephyrusGroundBackgroundFor(this)) {
     return;
   }
   if (!zephyrus::HasWindowBackdrop(GetWidget()) ||
@@ -4908,6 +5398,15 @@ void ZephyrusSidebarView::OnRowDragged(views::View* row, int y_in_container) {
     dragged->SetSplitAffordance(over_content);
     UpdateSplitDropIndicator(over_content);
   }
+  // The favourites: over them, a drop pins the tab there. Checked before the
+  // sets, so the top of the list means "pin" and nothing else.
+  if (over_content) {
+    ClearFavoritesDropTarget();
+  } else if (UpdateFavoritesDropTarget(cursor, dragged->model_index())) {
+    ClearSetDropTarget();
+    RemoveDropSlot();
+    return;
+  }
   // Sets: over a set, a drop adds the tab to it; over the loose tabs, a drop
   // takes it out of its set.
   UpdateSetDropTarget(cursor, dragged->model_index());
@@ -5017,6 +5516,47 @@ void ZephyrusSidebarView::OnRowDragFinished() {
   drag_over_content_ = false;
   UpdateSplitDropIndicator(false);
   DestroyDragProxy();
+
+  // Dropped on the favourites: pinned, in the slot that was open for it.
+  // The tab whose tile held that slot is remembered by identity first --
+  // pinning moves tabs, and an index taken before it would be stale after.
+  const bool to_favorites =
+      favorites_grid_ && favorites_grid_->ghost().has_value();
+  content::WebContents* slot_contents = nullptr;
+  if (to_favorites) {
+    const auto tiles = favorites_grid_->Tiles();
+    const size_t slot = *favorites_grid_->ghost();
+    if (slot < tiles.size() && tiles[slot]->model_index() >= 0 &&
+        tiles[slot]->model_index() < tab_strip_model_->count()) {
+      slot_contents =
+          tab_strip_model_->GetWebContentsAt(tiles[slot]->model_index());
+    }
+  }
+  ClearFavoritesDropTarget();
+  if (!split_drop && to_favorites && from >= 0 &&
+      !tab_strip_model_->IsTabPinned(from)) {
+    TakeDropSlot();
+    ClearSetDropTarget();
+    if (tab_strip_model_->GetTabGroupForTab(from)) {
+      tab_strip_model_->RemoveFromGroup({from});
+    }
+    int now = tab_strip_model_->GetIndexOfWebContents(contents);
+    if (now >= 0) {
+      tab_strip_model_->SetTabPinned(now, true);
+      now = tab_strip_model_->GetIndexOfWebContents(contents);
+      const int to = slot_contents
+                         ? tab_strip_model_->GetIndexOfWebContents(slot_contents)
+                         : -1;
+      if (now >= 0 && to >= 0 && to != now) {
+        tab_strip_model_->MoveWebContentsAt(now, to,
+                                            /*select_after_move=*/false);
+      }
+    }
+    rebuild_deferred_ = false;
+    ScheduleRebuildTabList();
+    TuckAwayIfCursorLeft();
+    return;
+  }
 
   // Sets: dropped onto a set, or out of one onto the loose tabs. The gap that
   // was open says where in that list.
@@ -5170,11 +5710,135 @@ void ZephyrusSidebarView::TuckAwayIfCursorLeft() {
   }
 }
 
+bool ZephyrusSidebarView::UpdateFavoritesDropTarget(
+    const gfx::Point& cursor_screen,
+    int dragged_index) {
+  ZephyrusFavoritesGrid* grid = favorites_grid_;
+  if (!grid || dragged_index < 0 ||
+      dragged_index >= tab_strip_model_->count() ||
+      tab_strip_model_->IsTabPinned(dragged_index)) {
+    ClearFavoritesDropTarget();
+    return false;
+  }
+  // The grid across the whole panel. An empty grid has no height, so there
+  // its place is the top of the list, one tile tall.
+  gfx::Rect zone = grid->GetBoundsInScreen();
+  if (zone.height() < ZephyrusFavoriteTile::kHeight) {
+    zone.set_height(ZephyrusFavoriteTile::kHeight);
+  }
+  const gfx::Rect panel = GetBoundsInScreen();
+  zone.set_x(panel.x());
+  zone.set_width(panel.width());
+  zone.Inset(gfx::Insets::TLBR(-12, 0, 0, 0));
+  if (!zone.Contains(cursor_screen)) {
+    ClearFavoritesDropTarget();
+    return false;
+  }
+  gfx::Point point = cursor_screen;
+  views::View::ConvertPointFromScreen(grid, &point);
+  grid->SetGhost(grid->SlotAt(point, grid->tile_count() + 1));
+  return true;
+}
+
+void ZephyrusSidebarView::ClearFavoritesDropTarget() {
+  if (favorites_grid_) {
+    favorites_grid_->SetGhost(std::nullopt);
+  }
+}
+
+void ZephyrusSidebarView::OnTileDragged(views::View* view,
+                                        const gfx::Point& cursor_screen) {
+  auto* tile = views::AsViewClass<ZephyrusFavoriteTile>(view);
+  ZephyrusFavoritesGrid* grid = favorites_grid_;
+  if (!tile || !grid || tile->parent() != grid) {
+    return;
+  }
+  if (!dragging_row_) {
+    const int index = tile->model_index();
+    if (index < 0 || index >= tab_strip_model_->count()) {
+      return;
+    }
+    drag_contents_ = tab_strip_model_->GetWebContentsAt(index);
+    if (!drag_contents_) {
+      return;
+    }
+    // Holds rebuilds off for the gesture, as a row drag does.
+    dragging_row_ = true;
+  }
+  gfx::Point point = cursor_screen;
+  views::View::ConvertPointFromScreen(grid, &point);
+  grid->DragTile(tile, point, tile->grab());
+}
+
+void ZephyrusSidebarView::OnTileDragFinished(views::View* view,
+                                             const gfx::Point& cursor_screen) {
+  if (!dragging_row_) {
+    return;
+  }
+  dragging_row_ = false;
+  content::WebContents* const contents = drag_contents_;
+  drag_contents_ = nullptr;
+  auto* tile = views::AsViewClass<ZephyrusFavoriteTile>(view);
+  ZephyrusFavoritesGrid* grid = favorites_grid_;
+  const int from =
+      contents ? tab_strip_model_->GetIndexOfWebContents(contents) : -1;
+  if (from < 0 || !tile || !grid || !tab_strip_model_->IsTabPinned(from)) {
+    rebuild_deferred_ = false;
+    ScheduleRebuildTabList();
+    return;
+  }
+
+  // Let go on the list below the favourites: unpinned, back among the tabs.
+  const gfx::Rect grid_screen = grid->GetBoundsInScreen();
+  if (tab_list_container_ &&
+      tab_list_container_->GetBoundsInScreen().Contains(cursor_screen) &&
+      cursor_screen.y() > grid_screen.bottom() + 8) {
+    tab_strip_model_->SetTabPinned(from, false);
+    rebuild_deferred_ = false;
+    ScheduleRebuildTabList();
+    TuckAwayIfCursorLeft();
+    return;
+  }
+
+  // Otherwise into its slot, and the model follows the order on screen. As
+  // with rows, the destination is the model index of whichever favourite
+  // holds that position now: other workspaces' tabs sit between these in the
+  // model, so arithmetic on positions would be wrong.
+  grid->SettleTile(tile);
+  const std::vector<ZephyrusFavoriteTile*> visual = grid->Tiles();
+  std::vector<ZephyrusFavoriteTile*> by_model = visual;
+  std::sort(by_model.begin(), by_model.end(),
+            [](ZephyrusFavoriteTile* a, ZephyrusFavoriteTile* b) {
+              return a->model_index() < b->model_index();
+            });
+  size_t position = 0;
+  for (; position < visual.size(); ++position) {
+    if (visual[position] == tile) {
+      break;
+    }
+  }
+  if (position < by_model.size()) {
+    const int to = by_model[position]->model_index();
+    if (to != from && to >= 0 && to < tab_strip_model_->count()) {
+      tab_strip_model_->MoveWebContentsAt(from, to,
+                                          /*select_after_move=*/false);
+    }
+  }
+  // After the settle, as rows do, so the tile lands rather than snaps.
+  rebuild_deferred_ = false;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(&ZephyrusSidebarView::RebuildTabList,
+                     weak_factory_.GetWeakPtr()),
+      base::Milliseconds(200));
+}
+
 void ZephyrusSidebarView::CancelRowDrag() {
   if (!dragging_row_) {
     return;
   }
   dragging_row_ = false;
+  ClearFavoritesDropTarget();
   drag_over_content_ = false;
   UpdateSplitDropIndicator(false);
   ClearSetDropTarget();
@@ -5194,6 +5858,7 @@ void ZephyrusSidebarView::RebuildTabList() {
   ParkBorrowedNewTabButton();
   tabs_header_ = nullptr;
   drop_slot_ = nullptr;
+  favorites_grid_ = nullptr;
   closers_.clear();
   removed_since_build_.clear();
   index_map_stale_ = false;
@@ -5236,7 +5901,7 @@ void ZephyrusSidebarView::RebuildTabList() {
   const SkColor on_surface = zephyrus::m3::Role(*this, kColorZephyrusOnSurface);
   const SkColor row_container =
       zephyrus::m3::Role(*this, kColorZephyrusSurfaceContainerHigh);
-  const ZephyrusRowColors row_colors{
+  ZephyrusRowColors row_colors{
       .foreground = fg,
       // One step ABOVE the panel, which already paints surface-container:
       // a segment filled with its own background is an invisible segment
@@ -5254,6 +5919,22 @@ void ZephyrusSidebarView::RebuildTabList() {
       .active_fg =
           zephyrus::m3::Role(*this, kColorZephyrusOnSecondaryContainer),
   };
+
+  // On the cinematic gradient the cards are glass: white at a low alpha over
+  // the colour, so the colour runs through them and they read as a layer on
+  // it rather than slabs cut out of it. The active card is the most opaque
+  // and its ink is the panel's own, since its ground is no longer the
+  // secondary container.
+  if (glass_) {
+    const bool dark = color_utils::IsDark(GetPanelColor());
+    auto glass = [](SkAlpha a) { return SkColorSetA(SK_ColorWHITE, a); };
+    row_colors.idle_bg = glass(dark ? 0x0F : 0x59);
+    row_colors.hover_bg = glass(dark ? 0x1A : 0x80);
+    row_colors.pressed_bg = glass(dark ? 0x22 : 0x99);
+    row_colors.active_bg = glass(dark ? 0x2B : 0xCC);
+    row_colors.active_pressed_bg = glass(dark ? 0x33 : 0xE0);
+    row_colors.active_fg = on_surface;
+  }
 
   ZephyrusWorkspaceManager* workspace_manager =
       browser_view_->zephyrus_workspace_manager();
@@ -5449,23 +6130,77 @@ void ZephyrusSidebarView::RebuildTabList() {
     }
   };
 
-  // In compact mode the pinned tabs are the essentials grid at the top of the
-  // panel (RebuildCompactChrome), so listing them here as well would show
-  // every pinned tab twice.
-  emit_sets(/*pinned_sets=*/true);
-  if (!pinned.empty() && !IsCompactMode()) {
-    tab_list_container_
-        ->AddChildView(std::make_unique<ZephyrusSectionHeader>(u"Pinned tabs"))
-        ->SetCount(pinned.size());
+  // Pinned tabs are listed in EVERY mode. Compact mode used to skip them on
+  // the grounds that an essentials grid at the top of the panel showed them,
+  // but no such grid exists in this tree -- so in compact mode a pinned tab
+  // was on no surface at all, and the only way back to it was Ctrl+Tab.
+  // The favourites come first of all, above everything, as Arc's and Zen's.
+  // Always made: with no favourites it is empty and takes no room, but a tab
+  // dragged to the top of the list still has a place to open a slot in.
+  {
+    const SkColor panel = GetPanelColor();
+    const bool dark = color_utils::IsDark(panel);
+    ZephyrusTileColors tile_colors;
+    if (glass_) {
+      // On the gradient: glass wells, a glass tile raised out of them.
+      tile_colors = {
+          .well = SkColorSetA(SK_ColorWHITE, dark ? 0x0A : 0x40),
+          .well_hover = SkColorSetA(SK_ColorWHITE, dark ? 0x14 : 0x66),
+          .raised = SkColorSetA(SK_ColorWHITE, dark ? 0x30 : 0xD9),
+          .shadow = SkColorSetA(SK_ColorBLACK, dark ? 0x8C : 0x38),
+          .highlight = SkColorSetA(SK_ColorWHITE, dark ? 0x2E : 0xB3),
+          .dot = on_surface,
+      };
+    } else {
+      tile_colors = {
+          // A well is a step DOWN from the panel; the raised tile a step up,
+          // on the secondary container that marks the current tab
+          // everywhere else in the list.
+          .well = color_utils::GetResultingPaintColor(
+              SkColorSetA(SK_ColorBLACK, dark ? 0x1C : 0x0F), panel),
+          .well_hover = color_utils::GetResultingPaintColor(
+              SkColorSetA(SK_ColorBLACK, dark ? 0x0C : 0x07), panel),
+          .raised =
+              zephyrus::m3::Role(*this, kColorZephyrusSecondaryContainer),
+          // Light needs the darker shadow: on a pale panel a faint one reads
+          // as a bump rather than a well.
+          .shadow = SkColorSetA(SK_ColorBLACK, dark ? 0x8C : 0x5C),
+          .highlight = SkColorSetA(SK_ColorWHITE, dark ? 0x1F : 0xE6),
+          .dot = on_surface,
+      };
+    }
+    tile_colors.lifted = dark ? SkColorSetA(SK_ColorWHITE, 0x38)
+                              : SkColorSetA(SK_ColorWHITE, 0xF2);
+    tile_colors.ring = zephyrus::m3::Role(*this, kColorZephyrusPrimary);
+    favorites_grid_ = tab_list_container_->AddChildView(
+        std::make_unique<ZephyrusFavoritesGrid>(tile_colors));
+    ZephyrusFavoritesGrid* grid = favorites_grid_;
     for (int index : pinned) {
-      if (consumed.count(index)) {
-        continue;
-      }
-      if (!add_split_card(index)) {
-        add_row(index);
-      }
+      content::WebContents* contents =
+          tab_strip_model_->GetWebContentsAt(index);
+      auto* tile = grid->AddChildView(std::make_unique<ZephyrusFavoriteTile>(
+          GetTabFavicon(contents), GetTabTitle(contents),
+          index == active_index, contents->IsCurrentlyAudible(), index,
+          tile_colors,
+          base::BindRepeating(&ZephyrusSidebarView::ActivateTab,
+                              base::Unretained(this),
+                              contents->GetWeakPtr())));
+      tile->SetFallbackIcon(GetTabFallbackIcon(contents));
+      // Right-click: the same menu as a row (Unpin, Move to workspace, Close).
+      tile->set_context_menu_controller(this);
+      // Its own layer, so it can slide and be lifted above its neighbours.
+      tile->SetPaintToLayer();
+      tile->layer()->SetFillsBoundsOpaquely(false);
+      tile->SetDragCallbacks(
+          base::BindRepeating(&ZephyrusSidebarView::OnTileDragged,
+                              base::Unretained(this)),
+          base::BindRepeating(&ZephyrusSidebarView::OnTileDragFinished,
+                              base::Unretained(this)),
+          base::BindRepeating(&ZephyrusSidebarView::CancelRowDrag,
+                              base::Unretained(this)));
     }
   }
+  emit_sets(/*pinned_sets=*/true);
   emit_sets(/*pinned_sets=*/false);
   // A rounded rule between the sets and the loose tabs under them.
   if (!ordered_sets.empty() && !loose.empty()) {
@@ -5955,10 +6690,12 @@ void ZephyrusSidebarView::ShowContextMenuForViewImpl(
         views::MenuAnchorPosition::kTopLeft, source_type);
     return;
   }
-  auto* row = views::AsViewClass<ZephyrusTabRow>(source);
+  auto* tab_row = views::AsViewClass<ZephyrusTabRow>(source);
+  auto* tile = views::AsViewClass<ZephyrusFavoriteTile>(source);
+  const bool row = tab_row || tile;
   int row_index = -1;
   if (row) {
-    row_index = row->model_index();
+    row_index = tab_row ? tab_row->model_index() : tile->model_index();
     if (row_index < 0 || row_index >= tab_strip_model_->count()) {
       return;
     }
@@ -6276,6 +7013,16 @@ void ZephyrusSidebarView::SetZephyrusColor(std::optional<SkColor> page_color) {
       views::CreateRoundedRectBackground(GetPanelColor(), PanelRadius()));
   // Row recolor only matters when visible; Reveal() rebuilds with the latest
   // colors anyway.
+  if (revealed_) {
+    RebuildTabList();
+  }
+}
+
+void ZephyrusSidebarView::SetZephyrusGlass(bool glass) {
+  if (glass_ == glass) {
+    return;
+  }
+  glass_ = glass;
   if (revealed_) {
     RebuildTabList();
   }

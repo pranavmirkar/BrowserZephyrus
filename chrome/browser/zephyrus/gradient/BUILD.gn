@@ -1,0 +1,32 @@
+# Copyright 2026 The Zephyrus Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//testing/test.gni")
+
+# The cinematic gradient presets and their drift. The painter is
+# chrome/browser/ui/views/frame/zephyrus_gradient_view.*.
+source_set("gradient") {
+  sources = [
+    "gradient_presets.cc",
+    "gradient_presets.h",
+  ]
+  deps = [
+    "//base",
+    "//skia",
+    "//ui/gfx",
+  ]
+}
+
+#   autoninja -C out/Check zephyrus_gradient_unittests
+test("zephyrus_gradient_unittests") {
+  sources = [ "gradient_presets_unittest.cc" ]
+  deps = [
+    ":gradient",
+    "//base",
+    "//base/test:run_all_unittests",
+    "//skia",
+    "//testing/gtest",
+    "//ui/gfx",
+  ]
+}

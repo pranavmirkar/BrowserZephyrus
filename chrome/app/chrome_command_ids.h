@@ -572,6 +572,8 @@
 #define IDC_ZEPHYRUS_UI_LAYOUT                                54120
 // Zephyrus: reopens the first-run setup (chrome://welcome).
 #define IDC_ZEPHYRUS_WELCOME_TOUR                             54121
+// Zephyrus: brings Arc's spaces, pins and folders over (zephyrus_arc_import.h).
+#define IDC_ZEPHYRUS_ARC_IMPORT                               54122
 
 // Skills commands
 #define IDC_MANAGE_SKILLS                                     54021

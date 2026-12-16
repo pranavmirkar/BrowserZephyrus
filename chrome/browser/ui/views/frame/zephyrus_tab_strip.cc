@@ -1948,9 +1948,9 @@ void ZephyrusTabStrip::OnPaintBackground(gfx::Canvas* canvas) {
   //
   // In the title bar (one strip) the bar paints its own background.
   //
-  // Zephyrus: with the aurora showing it paints this band itself (the same
-  // colour), so the light from the page card's top edge reaches through.
-  if (!one_strip_ && !browser_view_->IsZephyrusAuroraBackgroundFor(this)) {
+  // Zephyrus: with the cinematic gradient showing, the band leaves its fill
+  // off and the gradient shows through.
+  if (!one_strip_ && !browser_view_->IsZephyrusGroundBackgroundFor(this)) {
     canvas->DrawColor(browser_view_->GetZephyrusThemeColor());
   }
 
